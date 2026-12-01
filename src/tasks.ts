@@ -34,7 +34,7 @@ import {
 	transferImagesInText,
 	transferRemoteImagesInText,
 } from './image/transfer';
-import { formatChatLog, looksLikeChatLog, plainContentOptions, resolveIndent } from './text/chat-log';
+import { formatChatLog, looksLikeChatLog, parseMentionNames, plainContentOptions, resolveIndent, stripLeadingMentions } from './text/chat-log';
 import type { ChatLogOptions } from './text/chat-log';
 import { formatBangumiPosts, looksLikeBangumiLog, titleAsFileName } from './text/bangumi';
 import type { BangumiPost } from './text/bangumi';
@@ -1568,7 +1568,13 @@ export class ImageTasks implements TaskActions {
 			created = transferred.created;
 		}
 
-		// ② 排版（开了才做）：
+		// ② 去掉行首的 @ 提及（「去掉 @ 提及」开着才做）：单条消息没有「昵称 + 时间」头部，
+		//    认不出聊天记录，但 QQ / 微信 复制时带上的那枚回复标记仍然要去掉；行中的 @ 不动
+		if (plan.typeset && this.getChatLogOptions().stripMentions) {
+			core = stripLeadingMentions(core, this.getChatLogOptions().mentionNames);
+		}
+
+		// ③ 排版（开了才做）：
 		//    像聊天记录 —— 先把这一段原本那一层缩进剥掉，让流水线看到"顶格的这一段"，
 		//    排完版再由 `placeBlockAt` 整块放到光标那一层（顺序反了会覆盖正文自己的缩进）；
 		//    不像 —— 一个字的正文都不改（也不执行流水线），只把整块的行首缩进对齐到光标那一层：
@@ -1589,7 +1595,7 @@ export class ImageTasks implements TaskActions {
 			typed = shiftBlockTo(lead + core, indent.prefix);
 		}
 
-		// ③ 套尺寸：只动链接里的尺寸别名，与 ② 的排版互不干扰（同一次写回，撤销一次一起回退）
+		// ④ 套尺寸：只动链接里的尺寸别名，与 ③ 的排版互不干扰（同一次写回，撤销一次一起回退）
 		if (plan.size) typed = applyImageSize(typed, plan.size).content;
 
 		const result = keepEdgeNewlines(pasted, typed);
@@ -1672,6 +1678,8 @@ export class ImageTasks implements TaskActions {
 			sortByTime: settings.chatSortByTime !== false,
 			// 删正文的功能，只有明确打开才生效
 			stripMentions: settings.chatStripMentions === true,
+			// 名单为空时按空白与标点判断昵称边界；填了名字只删名单里的
+			mentionNames: parseMentionNames(settings.chatMentionNames),
 			// 老 data.json 里没有这个字段 —— 当成开（默认值），新粘贴的记录才看得出差别
 			mergeSameUser: settings.chatMergeSameUser !== false,
 		};

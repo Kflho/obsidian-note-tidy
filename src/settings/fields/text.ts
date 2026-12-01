@@ -83,6 +83,12 @@ export const TEXT_SECTION: FieldSection = {
 					control: { type: 'toggle' },
 				},
 				{
+					key: 'chatMentionNames',
+					name: '提及名单',
+					desc: '一行一个用户名。填写后只删这些名字的 @提及，留空按空白与标点判断昵称边界。',
+					control: { type: 'textarea', placeholder: '徐晃 何许人也', rows: 3 },
+				},
+				{
 					key: 'chatImageOrder',
 					name: '图文消息中图片的位置',
 					desc: '控制完整格式中图片相对文字的位置；纯内容保持原顺序。',

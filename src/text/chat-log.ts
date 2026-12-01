@@ -41,6 +41,11 @@ export interface ChatLogOptions {
 	/** 是否去掉正文里的 `@昵称` 提及（见 stripMentions） */
 	stripMentions: boolean;
 	/**
+	 * 提及名单（一行一个用户名，见 `parseMentionNames`）。
+	 * 填了名字时只删这些名字的提及，昵称里带空格也认；留空则按空白与标点判断昵称边界。
+	 */
+	mentionNames: string[];
+	/**
 	 * 同一个人连发多条时合并成一条：只留第一条的头部，后面的正文接在它下面
 	 * （见 `mergeSameUserMessages`）。中间夹着作者正文时不合并。
 	 */
@@ -64,6 +69,7 @@ export const DEFAULT_CHAT_LOG_OPTIONS: ChatLogOptions = {
 	sortByTime: true,
 	// 删正文是不可逆的改动，默认不开；要用的在设置里打开
 	stripMentions: false,
+	mentionNames: [],
 	// 「同一个人多句话合并」是聊天记录的常见排版：连发多条时只留一个头部
 	mergeSameUser: true,
 };
@@ -92,14 +98,49 @@ export function plainContentOptions(base: ChatLogOptions): ChatLogOptions {
 /**
  * 正文里的 @ 提及：`@昵称`（QQ / 微信 复制出来的回复标记）。
  *
- * - 半角 `@` 与全角 `＠` 都认；
- * - 前面不能是字母数字等下划线以外的"词字符" —— 否则 `foo@bar.com` 里的 `@bar.com` 会被误当成提及
- *   （行首、空白、标点后面都算提及的位置）。用后顾断言看**原文**，所以
- *   `@张三 @李四 大家好` 这种连着写的也能两个都匹配上；
- * - 昵称取"连续的非空白字符"（昵称里带空格的情况没法从纯文本判断，只能取到空格为止）；
+ * 昵称边界的取法有两种，由「提及名单」决定：
+ *
+ * - **有名单**：`@` 后面必须是名单里的名字（长的先匹配），名字后面接空白、标点或行尾。
+ *   昵称里带空格（`@徐晃 何许人也`）时只有这一种能整个删掉；名单外的 `@` 一律不动，
+ *   普通正文里写着 `@某人` 也不会被误删；
+ * - **没有名单**：昵称取"连续的非空白字符"，遇到空白、标点、引号、括号就停。
+ *   这样 `「@张三」你好` 只删提及，后面的正文不会被算作昵称的一部分。
+ *
+ * 两种取法共同的规矩：
+ *
+ * - 半角 `@` 与全角 `＠` 都认；前面不能是词字符（`foo@bar.com` 里的 `@bar.com` 不算）；
+ * - 提及外面套着 `「」` `『』` `"` 的，连外壳一起删；
  * - 提及后面的空白一并覆盖，前面那格留着当分隔（`你好 @张三 再见` → `你好 再见`）。
  */
-const MENTION_RE = /(?<![\w@＠])[@＠][^\s@＠]+[ \t\u00A0\u2005]*/g;
+
+/** 名单为空时的昵称取法：连续的、不是空白与标点引号的字符 */
+const MENTION_BODY = String.raw`(?:「|『|")?[@＠][^\s@＠「」『』，。！？；：、,.!?;:"'（）()]+(?:」|』|")?[ \t\u00A0\u2005\u3000\u200B]*`;
+
+/** 正则里要转义的字符（名单里的名字可能有 `.` `(` 之类） */
+function escapeRegExp(text: string): string {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * 解析「提及名单」：一行一个，也认逗号、顿号分隔；开头的 `@` 去掉，重复的名字合并。
+ *
+ * 长的名字排前面，避免短名把长名截胡（名单里有"张三"和"张三丰"时，`@张三丰` 按后者删）。
+ */
+export function parseMentionNames(raw: string | undefined | null): string[] {
+	if (!raw) return [];
+	const names = raw
+		.split(/[\n,，、]/)
+		.map(name => name.trim().replace(/^[@＠]/, '').trim())
+		.filter(name => name !== '');
+	return [...new Set(names)].sort((a, b) => b.length - a.length);
+}
+
+/** 一枚提及的写法：有名单按名单取名字，没名单按空白与标点取 */
+function mentionBody(names: string[]): string {
+	if (names.length === 0) return MENTION_BODY;
+	const alternation = names.map(escapeRegExp).join('|');
+	return String.raw`(?:「|『|")?[@＠](?:${alternation})(?=[\s「」『』，。！？；：、,.!?;:"'（）()]|$)(?:」|』|")?[ \t\u00A0\u2005\u3000\u200B]*`;
+}
 
 /**
  * 去掉正文里的 `@昵称` 提及（聊天记录排版的可选步骤，默认关）。
@@ -108,19 +149,47 @@ const MENTION_RE = /(?<![\w@＠])[@＠][^\s@＠]+[ \t\u00A0\u2005]*/g;
  * 否则会留下只剩缩进的空行。原本就是空行的行保持原样（那是作者写的段落间隔）。
  *
  * @param text 消息正文（可多行）
+ * @param names 提及名单；为空时按空白与标点判断昵称边界
  * @returns 去过提及的正文；没有提及或不需要改动时原样返回
  */
-export function stripMentions(text: string): string {
+export function stripMentions(text: string, names: string[] = []): string {
 	if (!text || !/[@＠]/.test(text)) return text;
 
+	const re = new RegExp(String.raw`(?<![\w@＠])${mentionBody(names)}`, 'g');
 	const lines = text.split('\n').map(line => {
 		const before = line;
-		const after = line.replace(MENTION_RE, '').trim();
+		const after = line.replace(re, '').trim();
 		return { before, after };
 	});
 
 	// 原本就空的行留着，被提及"清空"的行丢掉
 	const kept = lines.filter(item => item.after !== '' || item.before === '');
+	const result = kept.map(item => item.after).join('\n');
+	return result === text ? text : result;
+}
+
+/**
+ * 去掉**行首**的 `@昵称`（粘贴单条消息时没有头部行，排版流水线认不出聊天记录）。
+ *
+ * QQ 只复制一条消息时没有「昵称 + 时间」那一行，`looksLikeChatLog` 判不出来，整段按普通文字处理。
+ * 开着「去掉 @ 提及」时，行首那枚回复标记仍然要去掉；行中、行尾的 `@` 不动，那是正文里的用法。
+ *
+ * 整行只有提及的（`@张三` 单独一行）整行去掉；原本的空行原样保留。
+ *
+ * @param names 提及名单；为空时按空白与标点判断昵称边界
+ * @returns 去过行首提及的文字；没有改动时原样返回
+ */
+export function stripLeadingMentions(text: string, names: string[] = []): string {
+	if (!text || !/^[ \t]*(?:「|『|")?[@＠]/m.test(text)) return text;
+
+	const re = new RegExp(String.raw`^[ \t]*${mentionBody(names)}`);
+	const lines = text.split('\n').map(line => {
+		const before = line;
+		const match = re.exec(line);
+		return { before, after: match ? line.slice(match[0].length) : line };
+	});
+
+	const kept = lines.filter(item => item.after !== '' || item.before.trim() === '');
 	const result = kept.map(item => item.after).join('\n');
 	return result === text ? text : result;
 }
@@ -867,7 +936,7 @@ export function formatChatLog(
 		const bodyRaw = rawContent.substring(anchor.end, boundary);
 		let bodyClean = bodyRaw.replace(/^[:：]\s*/, "").trim();
 		// @ 提及是 QQ / 微信 的回复标记，昵称在笔记里指不到具体的人 —— 开了开关就删掉
-		if (options.stripMentions) bodyClean = stripMentions(bodyClean);
+		if (options.stripMentions) bodyClean = stripMentions(bodyClean, options.mentionNames ?? []);
 
 		if (bodyClean) {
 			let lines = bodyClean.split('\n').map(line => line.trim());

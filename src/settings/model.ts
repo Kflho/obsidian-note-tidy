@@ -99,6 +99,8 @@ export interface ImageTransferSettings {
 	chatSortByTime: boolean;
 	/** 是否去掉消息正文里的 `@昵称` 提及 */
 	chatStripMentions: boolean;
+	/** 提及名单：一行一个用户名；填了只删名单里的提及，留空按空白与标点判断昵称边界 */
+	chatMentionNames: string;
 	/** 同一个人连发多条时合并成一条（只留第一条的头部） */
 	chatMergeSameUser: boolean;
 	// ---- Bangumi 讨论排版 ----
@@ -249,6 +251,8 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	chatSortByTime: true,
 	// 去掉 @ 提及会删正文，默认关：要用的自己打开（设置 → 文本排版 → 提取为纯内容的格式）
 	chatStripMentions: false,
+	// 留空时按空白与标点判断昵称边界；填了名字只删名单里的
+	chatMentionNames: '',
 	// 同一个人的相邻消息合并成一条（只留第一条的头部）—— 见 text/chat-log.ts
 	chatMergeSameUser: true,
 	// Bangumi 讨论页：楼层号与时间默认不显示（手写笔记的样式就是只有名字与正文），
