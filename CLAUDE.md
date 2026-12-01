@@ -32,7 +32,7 @@ npm test
 
 ## 仓库与部署
 
-- 源码仓库：本仓（开发库，已移除 `origin`）。
+- 源码仓库：本仓；`origin` 指向 `Kflho/obsidian-note-tidy`（同一个仓也接发布，见「发布」）。
 - 测试仓库：`kf-development-project/obsidian-note-tidy-test`。
 - 插件目录：`<vault>/.obsidian/plugins/note-tidy/`，只放运行文件：`main.js`、`manifest.json`、`styles.css`、Obsidian 自己写的 `data.json`。
 - 构建：`src/scripts/esbuild.config.mjs` 把 `src/main.ts` 打成 `bin/exports/main.js`；`build` 再复制根 `manifest.json` 与 `src/styles.css`。
@@ -96,10 +96,10 @@ npm test
 
 ## 发布
 
-- 本仓是开发库；GitHub `Kflho/obsidian-note-tidy` 是发布库，只收 `manifest.json`、`versions.json`、`LICENSE`、两个 README、release workflow、`bin/exports/main.js`、`bin/exports/styles.css`。
-- 发布使用 `kf-personal-development` 的 `release.py push --role user-facing`；不要从本仓 `git push` 发布库，也不要把发布库当源码仓 merge/rebase。
-- 发布库 remote 用 SSH：`ssh://git@ssh.github.com:443/Kflho/obsidian-note-tidy.git`。
-- 流程：`npm run build` → `release.py verify` → `release.py push --role user-facing` → 在发布库打版本 tag（不带 `v`）→ release workflow 构建并挂三个资产。
+- GitHub `Kflho/obsidian-note-tidy` 同时是源码仓与发布仓，`origin` 指向它；发版在 tag 上由 Release 工作流构建三个资产。
+- remote 用 SSH：`ssh://git@ssh.github.com:443/Kflho/obsidian-note-tidy.git`。
+- 流程：`npm --prefix src version patch`（同步 `manifest.json` 与 `versions.json`）→ 提交版本号 → `npm run build` → `git push origin main` → `git tag <版本号>`（不带 `v`）→ `git push origin <版本号>`。
+- `release.json` 的 `mode` 是 `single-repo`：这类仓不走 `release.py` 的拆分发布，用上面的 git 流程。
 - 不手动 `gh release create`；手动建的 release 没有 attestation。
 
 ## 参考

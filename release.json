@@ -2,7 +2,7 @@
   "name": "note-tidy",
   "remote": "ssh://git@ssh.github.com:443/Kflho/obsidian-note-tidy.git",
   "branch": "main",
-  "mode": "split-release",
+  "mode": "single-repo",
   "include": [
     "manifest.json",
     "versions.json",
