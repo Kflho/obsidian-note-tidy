@@ -948,7 +948,7 @@ export function formatChatLog(
 		}
 
 		// 两条消息相邻：关掉开关时它们至少要各占一行（源文里那点空白已经被丢掉），
-		// 打开时补一个空行 —— 两种情况都不会让上一条的正文与下一条的头部挤在一行。
+		// 打开时补一个空行 —— 两种情况都不会让上一条的正文与下一条的头部处在同一行。
 		if (previousWasMessage && !result.endsWith('\n')) result += '\n';
 		if (options.blankLineBetweenMessages && previousWasBody && block.hasBody) ensureBlankLine();
 

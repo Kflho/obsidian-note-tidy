@@ -71,7 +71,7 @@ npm test
 
 ## 复制图片
 
-- 要能在文件夹里粘出文件，必须写 `CF_HDROP`；Electron 不暴露该格式，Windows 走 `powershell.exe` 的 WinForms `DataObject`，macOS 走 `osascript`。
+- 要能在文件夹里粘出文件，必须写 `CF_HDROP`；Electron 不暴露该格式，Windows 使用 `powershell.exe` 的 WinForms `DataObject`，macOS 使用 `osascript`。
 - PowerShell 用 `powershell.exe -NoProfile -NonInteractive -File`（STA）；不要用 `pwsh`。
 - 图文混排写 `CF_HTML` + `CF_UNICODETEXT`，不写文件列表；图片内嵌 data URI，超限才退回 `file:///`；混排不放位图。
 - 纯图片写文件列表，单张可加位图；不写文本格式，避免部分程序粘贴两次。
@@ -97,7 +97,7 @@ npm test
 ## 发布
 
 - 本仓是开发库；GitHub `Kflho/obsidian-note-tidy` 是发布库，只收 `manifest.json`、`versions.json`、`LICENSE`、两个 README、release workflow、`bin/exports/main.js`、`bin/exports/styles.css`。
-- 发布走 `kf-personal-development` 的 `release.py push --role user-facing`；不要从本仓 `git push` 发布库，也不要把发布库当源码仓 merge/rebase。
+- 发布使用 `kf-personal-development` 的 `release.py push --role user-facing`；不要从本仓 `git push` 发布库，也不要把发布库当源码仓 merge/rebase。
 - 发布库 remote 用 SSH：`ssh://git@ssh.github.com:443/Kflho/obsidian-note-tidy.git`。
 - 流程：`npm run build` → `release.py verify` → `release.py push --role user-facing` → 在发布库打版本 tag（不带 `v`）→ release workflow 构建并挂三个资产。
 - 不手动 `gh release create`；手动建的 release 没有 attestation。
