@@ -7,7 +7,7 @@
  * **并发**执行的（`handlePaste` 里 `files.map(async …)`）：一批图各算各的输出名，
  * 同一秒算出来的名字撞在一起，后写的那个直接 `File already exists` 丢图 ——
  * 2026-09 用户实测"粘两张只剩第一张"。它既没有开关、也不看 `defaultPrevented`，
- * 我们抢不了这次粘贴，只能让它别再管（它的「Never process filenames」填 `*`），
+ * 我们抢不了这次粘贴，只能让它别再管（它的「Never process filenames」设为 `*`），
  * 由我们把这件事做对：**一张一张来**，名字用本插件那套不撞名的规矩。
  *
  * ## 分工

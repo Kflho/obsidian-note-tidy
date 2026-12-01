@@ -209,7 +209,7 @@ function buildHeaderLine(
  * 收集所有图片链接在原文中的区间。
  *
  * 用途：用户名正则是"时间戳前最后一个非空白 token"，当正文以 Markdown 图片
- * `![说明](D:\pic\a.png)` 结尾时，它会抓走 `a.png)` 这种图片路径片段当成用户名，
+ * `![说明](D:\pic\a.png)` 结尾时，它会抓取 `a.png)` 这种图片路径片段当成用户名，
  * 导致图片链接被切断。落在图片区间内的候选一律不算用户名。
  */
 function collectImageRanges(rawContent: string): Array<[number, number]> {

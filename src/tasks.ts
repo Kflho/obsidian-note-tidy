@@ -739,7 +739,7 @@ export class ImageTasks implements TaskActions {
 	 * 清理判定要用的材料：每篇笔记 / canvas 的正文，以及把"带路径的引用"解析成仓库文件的函数。
 	 *
 	 * 有一篇读不出来就返回 null：那一篇可能引用了一切，宁可整步不做。
-	 * 解析走 `resolveImageLink`（与改名、整理图片位置同一套），结果与 Obsidian 显示的一致。
+	 * 解析使用 `resolveImageLink`（与改名、整理图片位置同一套），结果与 Obsidian 显示的一致。
 	 */
 	private async collectReferenceDocuments(): Promise<{
 		documents: ReferenceDocument[];
@@ -1451,7 +1451,7 @@ export class ImageTasks implements TaskActions {
 	 * **并发**执行的（`handlePaste` 里 `files.map(async …)`）：一批图各算各的输出名，
 	 * 同一秒算出来的名字撞在一起，后写的那个直接 `File already exists` 丢图
 	 * （2026-09 用户实测"粘两张只剩第一张"）。它既没有开关、也不看 `defaultPrevented`，
-	 * 我们只能让它别再管（它的「Never process filenames」填 `*`），由我们把这件事做对。
+	 * 我们只能让它别再管（它的「Never process filenames」设为 `*`），由我们把这件事做对。
 	 *
 	 * 写回用编辑器自己的接口（`replaceRange`），**不写盘**：撤销一次即可回退。
 	 * 收图 / 排版 / 套尺寸三件事与"别人家的粘贴"同一套开关（`pasteFixPlanFrom`），

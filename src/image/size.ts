@@ -141,7 +141,7 @@ export function applyImageSize(rawContent: string, options: ImageSizeOptions): I
 	 * 在原文上按正则逐段改写，只拼接真正发生变化的片段。
 	 *
 	 * `build` 的第二个参数回答"这条链接在不在 GFM 表格行里"：表格里补尺寸要写成
-	 * `\|100`，否则新加的竖线会把单元格切断。表格行判定走 `line-scan` 的那一份
+	 * `\|100`，否则新加的竖线会把单元格切断。表格行判定使用 `line-scan` 的那一份
 	 * （要一张表有分隔行才算表）；这里跟着匹配从左往右走，不回头数换行。
 	 */
 	function rewrite(

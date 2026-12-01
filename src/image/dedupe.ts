@@ -72,7 +72,7 @@ export function sameBytes(a: ArrayBuffer, b: ArrayBuffer): boolean {
 /**
  * 在一组"同目录同大小"的图片里，按内容再拆成若干子组（每组内容完全相同）。
  *
- * @param readBytes 读文件字节（真实实现走 `vault.readBinary`；测试里给替身）
+ * @param readBytes 读文件字节（真实实现使用 `vault.readBinary`；测试里给替身）
  */
 export async function findIdenticalGroups(
 	group: ImageEntry[],

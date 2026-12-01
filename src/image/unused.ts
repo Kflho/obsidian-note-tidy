@@ -26,7 +26,7 @@ import { unescapeTableTarget } from './constants';
  *   （pdf、docx、音频…）一个都不碰，它们的引用写法五花八门，误判的代价比"少清几个"大得多；
  * - **只认笔记与 canvas 里的引用**：`.md` 与 `.canvas` 之外的文件（导出的 html、
  *   别的插件的数据文件）一概不看 —— 这也是 Clear Unused Images 的口径；
- * - 删除走 `fileManager.trashFile`（用户设的回收站），不是永久删除，误删了还能恢复。
+ * - 删除使用 `fileManager.trashFile`（用户设的回收站），不是永久删除，误删了还能恢复。
  *
  * 判定收在纯函数 `selectUnusedImages` 里，读盘与删除在 `tasks.ts`。
  */

@@ -19,11 +19,11 @@ import { inlineCodeRanges, markFenceLines } from '../text/line-scan';
  * 多 avif / svg）—— 与改名、导入用的是同一张表，不在这里另写扩展名判断。
  *
  * 围栏代码块与行内代码里的链接**不算**：那里写的是代码，不是笔记里的图片。
- * 保护区判定走 `text/line-scan.ts`（只取围栏那一半 —— 拿到的是选区或整篇文本，
+ * 保护区判定使用 `text/line-scan.ts`（只取围栏那一半 —— 拿到的是选区或整篇文本，
  * 开头的 `---` 多半是分隔线，按 frontmatter 判会把"以 --- 包起来"的内容整段覆盖）。
  *
  * **表格里的图片也算**：`![[图.png\|100]]` 里那个反斜杠是转义（GFM 表格里 `|` 必须转义），
- * 取到目标后走 `unescapeTableTarget` 还原成 `图.png` —— 不还原就认不出是图片，
+ * 取到目标后使用 `unescapeTableTarget` 还原成 `图.png` —— 不还原就认不出是图片，
  * 状态栏数不到、右键复制也拿不到它。
  */
 
