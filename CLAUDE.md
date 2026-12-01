@@ -99,7 +99,7 @@ npm test
 - GitHub `Kflho/obsidian-note-tidy` 同时是源码仓与发布仓，`origin` 指向它；发版在 tag 上由 Release 工作流构建三个资产。
 - remote 用 SSH：`ssh://git@ssh.github.com:443/Kflho/obsidian-note-tidy.git`。
 - 流程：`npm --prefix src version patch`（同步 `manifest.json` 与 `versions.json`）→ 提交版本号 → `npm run build` → `git push origin main` → `git tag <版本号>`（不带 `v`）→ `git push origin <版本号>`。
-- `release.json` 的 `mode` 是 `single-repo`：这类仓不走 `release.py` 的拆分发布，用上面的 git 流程。
+- `release.json` 的 `mode` 是 `single-repo`：这类仓不通过 `release.py` 做拆分发布，使用上面的 git 流程。
 - 不手动 `gh release create`；手动建的 release 没有 attestation。
 
 ## 参考
