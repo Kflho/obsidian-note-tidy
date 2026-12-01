@@ -22,7 +22,10 @@ export interface ChatLogOptions {
 	showTime: boolean;
 	/** 实际缩进字符串，空字符串表示不缩进 */
 	indent: string;
-	/** 图片与文字的相对位置 */
+	/**
+	 * 图片与文字的相对位置：`keep` 保持原顺序，`above` 把图片排到正文之前，`below` 排到之后。
+	 * 图片与文字在同一行时一律分成两行（见 `splitImageLines`），与本项取值无关。
+	 */
 	imageOrder: ChatImageOrder;
 	/**
 	 * 相邻消息之间是否留空行（**总开关**，与头部信息开不开无关）：
@@ -67,10 +70,13 @@ export const DEFAULT_CHAT_LOG_OPTIONS: ChatLogOptions = {
 
 /**
  * 「提取为纯内容」用的选项：不显示用户名 / 日期 / 时间，消息之间不留空行，
- * 图文消息也保持原始顺序（图片顺序只属于聊天记录格式，纯内容不再处理一遍）。
+ * 图文消息保持原文顺序（图片上移 / 下移只用于完整格式）。
  *
  * 其余（正文缩进、按时间排序、去掉 @）沿用传入的选项 —— 两种粘贴共用同一批设置，
  * 不另开一套，免得两处各改一遍（设置面板「文本排版」页的「提取为纯内容的格式」那一组）。
+ *
+ * 保持原文顺序指不调整图片与文字块的先后；图片与文字在同一行时仍旧分成两行
+ * （见 `splitImageLines`）。
  */
 export function plainContentOptions(base: ChatLogOptions): ChatLogOptions {
 	return {
@@ -321,9 +327,71 @@ export function looksLikeChatLog(text: string): boolean {
 }
 
 /**
+ * 图片与文字处在同一行时，把图片单独放到一行。
+ *
+ * QQ / 微信 的图文消息在剪贴板 HTML 里把 `<img>` 写在文字中间，粘进 Obsidian 之后
+ * 这一段是 `![[图.png]]正文` 或 `文字![[图.png]]`，渲染出来图片与文字连在一起。
+ * 排版后图片单独占一行：图片前面的文字留在原行，图片后面的文字移到下一行。
+ *
+ * 「图文消息中图片的位置」只决定图片排在文字上方还是下方，图片单独占一行不受这个设置控制：
+ * 该设置取值为"保持原顺序"时，图片同样单独占一行。
+ *
+ * 整行只有图片链接时原样返回：同一行连写两张图片时不增加换行。
+ */
+function splitImageLines(lines: string[]): string[] {
+	let changed = false;
+	const result: string[] = [];
+
+	for (const line of lines) {
+		const pieces = splitLineAtImages(line);
+		if (pieces.length <= 1) {
+			result.push(line);
+			continue;
+		}
+		changed = true;
+		result.push(...pieces);
+	}
+
+	return changed ? result : lines;
+}
+
+/**
+ * 按图片链接把一行分成若干段：相邻的图片链接合成一段，文字各成一段。
+ *
+ * 整行只有图片、只有文字或为空时返回一段，调用方据此判断这一行不需要分行。
+ */
+function splitLineAtImages(line: string): string[] {
+	const matches = Array.from(line.matchAll(imageTokenRegex()));
+	if (matches.length === 0) return [line];
+
+	const pieces: string[] = [];
+	/** 已经读过、尚未写入结果的相邻图片链接 */
+	let images = '';
+	let cursor = 0;
+
+	for (const match of matches) {
+		const before = line.substring(cursor, match.index).trim();
+		if (before) {
+			if (images) {
+				pieces.push(images);
+				images = '';
+			}
+			pieces.push(before);
+		}
+		images += match[0];
+		cursor = match.index + match[0].length;
+	}
+	if (images) pieces.push(images);
+
+	const after = line.substring(cursor).trim();
+	if (after) pieces.push(after);
+
+	return pieces.length > 0 ? pieces : [line];
+}
+
+/**
  * 调整一条消息内的图文顺序。
  * 仅当图片与文字同时存在时才重排；纯图片或纯文字保持原样，避免无谓改动。
- * 图片与文字原本在同一行时，会被拆分为两行。
  */
 function reorderImages(lines: string[], order: 'above' | 'below'): string[] {
 	const images: string[] = [];
@@ -358,7 +426,7 @@ interface OutputBlock {
 	 * 这条消息的**正文部分**（含缩进与结尾换行，不含头部行）；只有头部时为 0 长串。
 	 *
 	 * 合并同一人的相邻消息时靠它接续正文。不能用 `text` 去掉第一行代替：用户名、日期、
-	 * 时间三项都不显示时（`plainContentOptions`，Ctrl+V 粘贴走的就是这条设置），
+	 * 时间三项都不显示时（`plainContentOptions`，Ctrl+V 粘贴使用这条设置），
 	 * 消息块没有头部行，去掉第一行会删掉正文第一行（2026-11 报告的"粘贴后只剩一条"）。
 	 */
 	body: string;
@@ -803,6 +871,8 @@ export function formatChatLog(
 
 		if (bodyClean) {
 			let lines = bodyClean.split('\n').map(line => line.trim());
+			// 图片与文字在同一行时先分成多行，图片位置设置只影响先后顺序（见 splitImageLines）
+			lines = splitImageLines(lines);
 			if (imageOrder !== 'keep') {
 				lines = reorderImages(lines, imageOrder);
 			}

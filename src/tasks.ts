@@ -1355,7 +1355,7 @@ export class ImageTasks implements TaskActions {
 	/**
 	 * 粘贴为聊天记录：把剪贴板里的文字按**完整聊天记录格式**粘到光标处。
 	 *
-	 * 与 Ctrl+V 的区别只在头部：Ctrl+V 走「提取为纯内容」（`fixPastedRange` → 纯内容选项，
+	 * 与 Ctrl+V 的区别只在头部：Ctrl+V 使用「提取为纯内容」（`fixPastedRange` → 纯内容选项，
 	 * 不带用户名 / 日期 / 时间、消息之间不留空行、图片保持原顺序），这一项要的是带头部的完整格式。
 	 * 排版选项两边共用同一批设置，只是头部开不开不同（见 `plainContentOptions`）。
 	 *
