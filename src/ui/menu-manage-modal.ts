@@ -127,7 +127,7 @@ export class MenuManageModal extends Modal {
 			}
 		}
 
-		// 名单是一段文本，攒久了会混进旧版本的记录；给一个一次清空的出口
+		// 名单是一段文本，记录累积后会混入旧版本记录；给一个一次清空的出口
 		contentEl.createEl('h3', { text: '恢复' });
 		new Setting(contentEl)
 			.setName('全部恢复显示')
