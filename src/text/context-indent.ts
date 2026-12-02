@@ -61,7 +61,7 @@ export function continuationPrefix(linePrefix: string): string | null {
 /**
  * 一行**行首**那一截"续行前缀"（原样，不做归一）：从行首读到第一个既不是空白、也不是 `>` 的字符。
  *
- * 与 `continuationPrefix` 的区别：那个取的是光标之前的这段文字，要求整段都是前缀；这个吃的是
+ * 与 `continuationPrefix` 的区别：那个取的是光标之前的这段文字，要求整段都是前缀；这个处理的是
  * **一整行**（后面还跟着正文），只读行首那一截。`shiftBlockTo` 去掉首行用的就是它 ——
  * 引用里的首行前面那截是 `> `，只去空白的话 `>` 会留下、前缀又加一层（见 `shiftBlockTo`）。
  */
@@ -107,7 +107,7 @@ export interface RangeIndent {
 	 * 留着它就会与"消息正文缩进"叠在一起（见 `dedentBy` 的说明）。
 	 */
 	baseIndent: string;
-	/** 替换范围的起点：起始行已有的结构前缀会被一起覆盖重写（只吃空白与 `>` 链） */
+	/** 替换范围的起点：起始行已有的结构前缀会被一起覆盖重写（只覆盖空白与 `>` 链） */
 	from: number;
 }
 
@@ -129,7 +129,7 @@ export function resolveRangeIndent(document: string, from: number, to: number): 
 	const lineStart = document.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
 	const structural = continuationPrefix(document.substring(lineStart, start));
 
-	// 光标前已经有正文 / 列表符号：吃不到结构前缀，保持顶格
+	// 光标前已经有正文 / 列表符号：取不到结构前缀，保持顶格
 	if (structural === null) return { prefix: own, baseIndent: own, from: start };
 	// 缩进已经在这一段里（选区）：按它自己那一层，别照光标位置重算
 	if (own !== '') return { prefix: own, baseIndent: own, from: lineStart };
@@ -145,7 +145,7 @@ export function resolveRangeIndent(document: string, from: number, to: number): 
  *
  * 去掉的那一层要等排完版再加回去（`applyIndentPrefix` 的 `prefix`）。如果反过来"排完版再去掉"，
  * 就会把流水线自己写出来的缩进一起去掉 —— 最典型的是**光标处的缩进与「消息正文缩进」用同一个字符**
- * （都用 tab）时：正文行是 `\t你好`，前缀也是 `\t`，去掉再补回去等于把正文那一格吃了
+ * （都用 tab）时：正文行是 `\t你好`，前缀也是 `\t`，去掉再补回去等于占用正文那一格
  * （2026-09 用户报告的"1 层缩进粘贴后还是 1 层、0 层却变成 1 层"）。
  *
  * @param baseIndent 整段共有的那一层缩进（`commonIndent` 的结果），每行都确实带着它

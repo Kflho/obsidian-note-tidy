@@ -21,7 +21,7 @@ import { IMAGE_SUBMENU_TITLE, TEXT_SUBMENU_TITLE, TIDY_IMAGES_LABEL, recordDetec
  */
 type MenuItemWithSubmenu = MenuItem & { setSubmenu?: () => Menu };
 
-/** 注册 file-menu 事件（由插件负责清理：走 registerEvent） */
+/** 注册 file-menu 事件（由插件负责清理：使用 registerEvent） */
 export function registerFileMenu(
 	plugin: Plugin,
 	actions: TaskActions,
@@ -90,7 +90,7 @@ function addSubmenuEntry(parent: Menu, title: string, icon: string, build: (menu
 		});
 	};
 
-	// 打上"本插件的项"记号：观察层就不会把它记成别人的项、也不吃隐藏名单（它有自己的开关）
+	// 打上"本插件的项"记号：观察层就不会把它记成别人的项、也不受隐藏名单影响（它有自己的开关）
 	(builder as { [OWN_MENU_ITEM]?: boolean })[OWN_MENU_ITEM] = true;
 	parent.addItem(builder);
 }

@@ -56,7 +56,7 @@ export interface FieldGroup {
 /**
  * 一个分区。
  *
- * - `group`：直接铺在面板上的顶层小节（图片导入 / 图片大小 / 代码格式）；
+ * - `group`：直接显示在面板上的顶层小节（图片导入 / 图片大小 / 代码格式）；
  * - `page`：Obsidian 1.13+ 的可展开一页（排版格式），1.13 以下平铺成一个小节 + 若干小标题。
  */
 export interface FieldSection {

@@ -33,7 +33,7 @@ export interface MenuManageModalOptions {
 	hidden: HiddenItems;
 	/** 本插件五项各自的开关 */
 	ownItems: Record<OwnItemKey, boolean>;
-	/** 写回设置并落盘 */
+	/** 写回设置并写入磁盘 */
 	save: (next: { hidden: HiddenItems; ownItems: Record<OwnItemKey, boolean> }) => Promise<void>;
 }
 

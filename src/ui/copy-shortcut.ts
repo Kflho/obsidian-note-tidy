@@ -89,6 +89,6 @@ export function registerCopyShortcut(
 		plugin.registerDomEvent(doc, 'keydown', handle, { capture: true });
 	};
 	attach(document);
-	// 弹出窗口各有各的 document，得单独挂一份
+	// 弹出窗口各有各的 document，得单独注册一份
 	plugin.registerEvent(plugin.app.workspace.on('window-open', (_window, win) => attach(win.document)));
 }

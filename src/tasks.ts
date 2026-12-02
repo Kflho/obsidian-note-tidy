@@ -471,7 +471,7 @@ export class ImageTasks implements TaskActions {
 	/**
 	 * 逐张转换并汇报（当前笔记 / 全库共用）。
 	 *
-	 * 顺序是 **转码 → 改名（换扩展名）→ 写回内容**，改名走 Obsidian 原生的
+	 * 顺序是 **转码 → 改名（换扩展名）→ 写回内容**，改名使用 Obsidian 原生的
 	 * `fileManager.renameFile`，全库链接（wikilink / Markdown / canvas）自动跟着更新。
 	 * 单张出错不拖垮整批；一次只转一张（编码器是浏览器自己的 canvas，不需要抢时间）。
 	 */
@@ -651,7 +651,7 @@ export class ImageTasks implements TaskActions {
 
 					// ③ 格式转换：还不是目标格式的图片转换成目标格式（插件自带的编码器，逐张处理）。
 					// 排在 ② 之后：已被合并掉的重复图片不必再转换；
-					// 改名走 Obsidian 原生的 fileManager.renameFile，整个仓库的链接（wikilink /
+					// 改名使用 Obsidian 原生的 fileManager.renameFile，整个仓库的链接（wikilink /
 					// Markdown / canvas）自动更新，与两条转换命令使用同一套做法。
 					let converted = 0;
 					let convertSkipped = 0;
@@ -1024,7 +1024,7 @@ export class ImageTasks implements TaskActions {
 	 * - **纯图片**（选区里没别的文字）：写文件拖放列表（+ 单张时的位图），文件夹里能粘出文件；
 	 * - **图文混排**（选区里既有文字又有图片）：只写 HTML 与纯文本，粘贴到 QQ / 微信 后是
 	 *   "文字 + 图片"。这时**不放位图**（有位图微信就不解析 HTML 了）、**也不放文件列表**
-	 *   （有文件列表 QQ 就只当图片上传，文字不会出现 —— 用户实测过）。拼法见 `rich-copy.ts`。
+	 *   （有文件列表 QQ 就只当图片上传，文字不会出现 —— 用户实测过）。构造方法见 `rich-copy.ts`。
 	 *
 	 * 与其它任务不同，这个不需要批量外壳：它不动仓库、只执行一条系统命令，
 	 * 结果一句话就能说完（复制了几张、能不能粘）。**解析不出来的直接说清楚为什么**，
@@ -1318,7 +1318,7 @@ export class ImageTasks implements TaskActions {
 	 * 没有空行时，整篇排版只能把它们算作正文（改不了，猜不出来）。
 	 * 选中一段再排版就没有这个歧义：**选中的是什么就排什么**。
 	 *
-	 * 排版结果用 `editor.replaceRange` 写回编辑器，因此**不走写盘**，
+	 * 排版结果用 `editor.replaceRange` 写回编辑器，因此**不写入磁盘**，
 	 * 也就不会碰到笔记里没选中的部分（撤销一次即可回退）。选中内容的缩进跟随上下文
 	 * （见 `typesetEditorRange` 与 `text/context-indent.ts`）：选区连同它所在的那一层一起排。
 	 */
@@ -1401,7 +1401,7 @@ export class ImageTasks implements TaskActions {
 
 		const end = editor.posToOffset(editor.getCursor('to'));
 		// Ctrl+V 粘进来的是「纯内容」：不带用户名 / 日期 / 时间，消息之间不留空行，
-		// 图片保持原顺序（要带头部的完整格式走右键「粘贴为聊天记录」，见 pasteAsChatLog）
+		// 图片保持原顺序（要带头部的完整格式使用右键「粘贴为聊天记录」，见 pasteAsChatLog）
 		const result = await this.typesetEditorRange(file, editor, start, end, plan, true);
 		return result.status === 'fixed';
 	}
@@ -1483,7 +1483,7 @@ export class ImageTasks implements TaskActions {
 	 *
 	 * 单张失败（读不出来 / 写不进仓库）时只记录日志并跳过该图，其余图片照常保存（与导入流程一致）。
 	 *
-	 * @returns 每张成功落盘的图片对应的 `![[名字]]` 链接
+	 * @returns 每张成功写入磁盘的图片对应的 `![[名字]]` 链接
 	 */
 	private async savePastedImages(file: TFile, images: PasteImage[]): Promise<string[]> {
 		const settings = this.getSettings();
@@ -1525,7 +1525,7 @@ export class ImageTasks implements TaskActions {
 	 * 用旧的偏移写回会覆盖用户刚输入的文字。
 	 *
 	 * @param plan 本次处理哪几项（粘贴自动修复按开关给出，见 `pasteFixPlanFrom`；
-	 *   「排版选中内容」固定为"导入外部图片与排版、不改图片尺寸"）。
+	 *   「排版选中内容」固定为"导入外部图片与排版，不修改图片尺寸"）。
 	 *   三项合并在同一次写回里，撤销一次一起回退。
 	 */
 	private async typesetEditorRange(
@@ -1576,7 +1576,7 @@ export class ImageTasks implements TaskActions {
 		const chatLog = plan.typeset && (looksLikeChatLog(core) || looksLikeBangumiLog(core));
 		let typed = plan.typeset && chatLog ? dedentBy(core, indent.baseIndent) : core;
 		if (chatLog) {
-			// Ctrl+V 粘贴的内容走「提取为纯内容」（头部与消息间空行都关掉、图片保持原顺序），
+			// Ctrl+V 粘贴的内容使用「提取为纯内容」（头部与消息间空行都关掉、图片保持原顺序），
 			// 「排版选中内容」与整篇排版使用完整的聊天记录格式；两种入口共用同一套选项，见 plainContentOptions
 			const pipelineOptions = this.getTextPipelineOptions(
 				plainContent ? this.getPlainChatOptions() : undefined
@@ -1622,7 +1622,7 @@ export class ImageTasks implements TaskActions {
 	 * 修复一篇笔记的排版。
 	 *
 	 * 用 vault.process 做"读—改—写"：它会拿到最新内容再写回，
-	 * 避免整库批处理时把编辑器里还没落盘的改动覆盖掉（表现为"改了又弹回去"）。
+	 * 避免整库批处理时把编辑器里还没写入磁盘的改动覆盖掉（表现为"改了又弹回去"）。
 	 * 全部排版步骤在 text/pipeline.ts 里按固定顺序串联，每一步都是幂等纯函数。
 	 */
 	private async typesetOne(file: TFile): Promise<boolean> {

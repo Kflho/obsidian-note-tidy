@@ -28,7 +28,7 @@ export const MANAGED_IMAGE_EXT_RE = new RegExp(`\\.(${EXT_ALTERNATION})$`, 'i');
  * **每次调用都要新建一个**：带 `g` 标志的正则实例有 `lastIndex` 状态，
  * 共享一个实例会让两次扫描互相串味（第二次从上次停下的位置开始）。
  *
- * @param withAlias 为 true 时第 2 个捕获组是 `|别名`（含竖线），供需要原样拼回链接的调用方使用
+ * @param withAlias 为 true 时第 2 个捕获组是 `|别名`（含竖线），供需要原样还原链接的调用方使用
  */
 export function wikiEmbedRe(withAlias = false): RegExp {
 	return withAlias

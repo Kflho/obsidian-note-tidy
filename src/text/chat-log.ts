@@ -558,7 +558,7 @@ function messageSortKey(dateVal: string, normalizedTime: string, withDate: boole
  * ## 为什么需要这一步
  *
  * 粘贴顺序不一定等于聊天窗口里的先后：QQ / 微信 一次选多条复制时，
- * 后一条（常常是图片）可能先落地、前一条（文字）位于它下面 ——
+ * 后一条（常常是图片）可能先生效、前一条（文字）位于它下面 ——
  * 用户看到的就是"图片执行到上一条文字的上方"，而时间戳明明写着文字在前。
  * 排版时手里正好有每条消息的时间戳，同时把顺序摆正是这里的职责。
  *
@@ -663,7 +663,7 @@ function nextNonBlankIsMessage(blocks: OutputBlock[], index: number): boolean {
  * 识别不出用户名（`userName` 为空）的消息不参与合并。
  *
  * 接续的是 `block.body`（记录下来的正文），**不是** `text` 去掉第一行：头部三关全关时
- * （Ctrl+V 的纯内容格式）消息块没有头部行，按"切掉第一行"处理会把正文吃光。
+ * （Ctrl+V 的纯内容格式）消息块没有头部行，按"切掉第一行"处理会把正文全部删掉。
  */
 function mergeSameUserMessages(blocks: OutputBlock[]): OutputBlock[] {
 	const merged: OutputBlock[] = [];
@@ -979,7 +979,7 @@ export function formatChatLog(
 	}
 
 	// 相邻消息按时间先后重排：粘贴顺序有时与聊天窗口里的先后不一致，
-	// 后一条（常常是图片）先落地、前一条（文字）位于下面 —— 见 sortAdjacentMessages
+	// 后一条（常常是图片）先生效、前一条（文字）位于下面 —— 见 sortAdjacentMessages
 	const sorted = options.sortByTime === false ? blocks : sortAdjacentMessages(blocks);
 
 	// 同一个人连发的相邻消息合并成一条（只留第一条的头部）—— 见 mergeSameUserMessages

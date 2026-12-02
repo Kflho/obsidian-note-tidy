@@ -317,7 +317,7 @@ function armedMenuFor(app: App, evt: MouseEvent): ArmedMenu | null {
 /**
  * 注册右键菜单相关的三个入口（main.ts 调用）。
  *
- * @param plugin 挂事件（走 register* 助手，卸载时自动清掉）
+ * @param plugin 注册事件（使用 register* 助手，卸载时自动清掉）
  * @param actions 任务实现
  * @param getSettings 读设置（开关与隐藏名单实时生效，不用重载插件）
  */
@@ -397,7 +397,7 @@ export function registerImageMenu(
 		}, { capture: true });
 	};
 	attach(document);
-	// 弹出窗口各有各的 document，得单独挂一份
+	// 弹出窗口各有各的 document，得单独注册一份
 	plugin.registerEvent(app.workspace.on('window-open', (_workspaceWindow, win) => attach(win.document)));
 }
 

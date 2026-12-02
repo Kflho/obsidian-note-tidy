@@ -11,7 +11,7 @@ import type { PngquantRunner, PngquantSettings } from './pngquant';
  *
  * 以前这一层是借 Image Converter 的转码器（`imageProcessor.processImage`）：
  * 解码、缩放、编码都由它做。但它那边的粘贴处理是**并发**执行的（`handlePaste` 里
- * `files.map(async …)`，一批图各算各的输出名，同一秒算出来的名字撞在一起），
+ * `files.map(async …)`，一批图各算各的输出名，同一秒算出来的名字重复），
  * 2026-09 用户实测"粘两张图只剩第一张 / `File already exists`"；它的转码器也经不起
  * 两次调用叠在一起。与其隔着插件边界求它别并发，不如自己来：
  *
@@ -174,7 +174,7 @@ export function convertedFileName(name: string, format: string): string | null {
  * - 没有扩展名 / 不在受管位图清单里的不转（svg 这类矢量图当文本处理更合适）。
  *
  * `PNGQUANT` 是唯一例外：它**专压 PNG**，所以"已经是 png"正是它的活（不套上面第一条），
- * 反过来**只接 PNG 源** —— pngquant 只吃 PNG，喂别的格式进去只会报错退出（Image Converter
+ * 反过来**只接 PNG 源** —— pngquant 只支持 PNG，喂别的格式进去只会报错退出（Image Converter
  * 那边也是这样：非 PNG 源走进 pngquant 就失败，退回原图）。
  */
 export function shouldConvertFile(name: string, plan: ConvertPlan | null): boolean {
@@ -192,7 +192,7 @@ export function shouldConvertFile(name: string, plan: ConvertPlan | null): boole
 /**
  * 这张图最终会是什么扩展名（不带点）：会转格式就是目标格式那个，不转时 `null`。
  *
- * 用途只有一个 —— 起名字**之前**先问一句（`transfer.ts` 的导入循环）：落盘的是
+ * 用途只有一个 —— 起名字**之前**先问一句（`transfer.ts` 的导入循环）：写入磁盘的是
  * 目标格式那个文件，命名就得按最终扩展名来。按源扩展名生成会出这种事：同一秒里的
  * png 与 jpg 只差扩展名，两个名字各自"没被占"，可两张最终都叫 `xxx.webp`
  * （2026-09 用户报告的"粘贴多张图只有第一张转了 webp"）。
@@ -289,7 +289,7 @@ export const encodeWithCanvas: EncodeImage = async (request: EncodeRequest) => {
 		canvas.height = decoded.height;
 		const context = canvas.getContext('2d');
 		if (!context) return null;
-		// JPEG 没有透明通道：先铺一层白底，免得透明区变成黑块
+		// JPEG 没有透明通道：先填一层白底，免得透明区变成黑块
 		if (request.targetMime === MIME_FOR_FORMAT.JPEG) {
 			context.fillStyle = '#ffffff';
 			context.fillRect(0, 0, canvas.width, canvas.height);
@@ -310,9 +310,9 @@ export const encodeWithCanvas: EncodeImage = async (request: EncodeRequest) => {
 };
 
 /**
- * 把**一张还没落盘的图片**转成目标格式的字节与新文件名。
+ * 把**一张还没写入磁盘的图片**转成目标格式的字节与新文件名。
  *
- * "先转换、再落盘"是刻意的：先按原格式写进仓库再转换，中间那一刻会多出一个谁也指不到的
+ * "先转换、再写入磁盘"是刻意的：先按原格式写进仓库再转换，中间那一刻会多出一个谁也指不到的
  * png（同步插件可能已经把它传走了），转完还得把它删掉 —— 走内存既没有中转文件，也不需要删除步骤。
  *
  * @param input 原文件名（含扩展名，用来判格式）、原始字节，以及要放到哪个附件夹
@@ -340,7 +340,7 @@ export async function convertImageBytes(
 	// 当然"已经存在"，正是我们要覆盖的那一份（`convertVaultImage` 会把 `selfPath` 传进来）
 	if (targetPath !== input.selfPath && app.vault.getAbstractFileByPath(targetPath)) return null;
 
-	// PNGQUANT 这个处理路径不画 canvas：pngquant 直接吃 PNG 字节、吐压缩后的 PNG
+	// PNGQUANT 这个处理路径不画 canvas：pngquant 直接读取 PNG 字节、吐压缩后的 PNG
 	const bytes = plan.format === 'PNGQUANT' && plan.pngquant
 		? await pngquant(plan.pngquant, input.bytes)
 		: await encode({

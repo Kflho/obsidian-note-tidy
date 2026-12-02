@@ -118,7 +118,7 @@ export async function imageSourceMap(
 }
 
 /**
- * 由选区与解析出来的图片拼出"图文混排"那份内容；纯图片（选区里没别的文字）返回 null。
+ * 由选区与解析出来的图片生成"图文混排"那份内容；纯图片（选区里没别的文字）返回 null。
  *
  * 返回的形状与 `clipboard.ts` 的 `RichClipboardContent` 一致（那边只处理 `text` 与 `html`）。
  *
@@ -194,7 +194,7 @@ export function escapeHtml(text: string): string {
 }
 
 /**
- * 由原文与图片位置拼出 HTML 片段：图片按原来的顺序输出，其余按文本转义，换行变 `<br>`。
+ * 由原文与图片位置生成 HTML 片段：图片按原来的顺序输出，其余按文本转义，换行变 `<br>`。
  *
  * @param srcOf 图片路径 → `<img src>` 的取值，默认磁盘 `file:///` 地址
  */
@@ -224,7 +224,7 @@ function padOffset(value: number): string {
 }
 
 /**
- * 拼出完整的 CF_HTML 数据（头 + 文档），放进剪贴板的就是它。
+ * 生成完整的 CF_HTML 数据（头 + 文档），放进剪贴板的就是它。
  *
  * 头里的 StartHTML / EndHTML / StartFragment / EndFragment 都是**字节**偏移，
  * 且头本身也算在里面 —— 所以先把头的长度用同样的补零宽度量出来，再回填真实数值。

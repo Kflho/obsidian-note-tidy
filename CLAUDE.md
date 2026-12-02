@@ -75,7 +75,7 @@ npm test
 - PowerShell 用 `powershell.exe -NoProfile -NonInteractive -File`（STA）；不要用 `pwsh`。
 - 图文混排写 `CF_HTML` + `CF_UNICODETEXT`，不写文件列表；图片内嵌 data URI，超限才退回 `file:///`；混排不放位图。
 - 纯图片写文件列表，单张可加位图；不写文本格式，避免部分程序粘贴两次。
-- 脚本内容是常量，写到临时目录固定名，不重写；用户内容走旁边 JSON/HTML/TXT 数据文件，路径 base64；插件加载时空执行一次预热；复制请求排队。
+- 脚本内容是常量，写到临时目录固定名，不重写；用户内容放在旁边 JSON/HTML/TXT 数据文件，路径 base64；插件加载时空执行一次预热；复制请求排队。
 - Windows 写 HTML 用 Win32 `SetClipboardData`，打开 → 清空 → 写入整段重试；`CF_HTML` 偏移按字节、补零到 10 位。
 
 ## 粘贴与菜单
@@ -83,7 +83,7 @@ npm test
 - 粘贴自动处理只作用于刚粘贴的范围：`paste-watch.ts` 登记起点，`editor-change` 后用 `fixPastedRange` 一次写回；不改整篇，不写盘。
 - 三开关：导入外部图片 `autoTransferImagesOnPaste`、排版 `autoFixChatLogOnPaste`、套用默认尺寸 `autoSetImageSizeOnPaste`；全关时 `pasteFixPlanFrom` 返回 `null`。
 - Ctrl+V 用 `plainContentOptions`：不显示用户名/日期/时间，消息间不空行，保留图片顺序；右键「粘贴为聊天记录」用完整头部格式。
-- 接管图片粘贴：`takeOverImagePaste`，检查 `evt.defaultPrevented`；本插件接管的粘贴先存图再写链接，随后走同一套范围处理。
+- 接管图片粘贴：`takeOverImagePaste`，检查 `evt.defaultPrevented`；本插件接管的粘贴先存图再写链接，随后使用同一套范围处理。
 - 异步期间正文被改或写入失败时，删掉本次导入的文件，避免留下没有任何笔记引用的附件。
 - 菜单只插入本插件项：`menu-injector.ts` 记录/过滤/插入；隐藏分 `addItem` 时与显示后 DOM 两道；作用域留 30 秒；菜单对象可能复用，用本次编号区分；本插件项打 `OWN_MENU_ITEM` 记号。
 

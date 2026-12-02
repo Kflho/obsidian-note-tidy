@@ -9,7 +9,7 @@ import { editorImagePicks, TIDY_IMAGES_LABEL } from './ui/image-menu';
  * 命令与右键菜单里的操作一一对应：**命令 ID 是已发布版本的稳定接口，不能改名**
  * （test/commands.test.ts 会逐条比对菜单与命令表，漏注册就失败）。
  *
- * 「当前笔记」类命令在没打开笔记时立刻提示；「整个仓库」类命令直接铺开执行。
+ * 「当前笔记」类命令在没打开笔记时立刻提示；「整个仓库」类命令直接逐个执行。
  * 唯一的例外是「复制图片」：它放在**编辑器 / 图片的右键菜单**上（不是文件菜单），
  * 所以审计表里单独列在 EDITOR_OPERATIONS。
  */
@@ -232,7 +232,7 @@ export function registerCommands(plugin: Plugin, tasks: ImageTasks): void {
 	plugin.addCommand({
 		id: 'paste-as-chat-log',
 		name: '粘贴为聊天记录',
-		// 和「排版选中内容」一样走 checkCallback：阅读模式下命令也要在面板里看得到
+		// 和「排版选中内容」一样使用 checkCallback：阅读模式下命令也要在面板里看得到
 		checkCallback: (checking: boolean) => {
 			const view = app.workspace.getActiveViewOfType(MarkdownView);
 			const file = view?.file ?? null;

@@ -87,7 +87,7 @@ export function vaultPathFromResourceUrl(resourceUrl: string, basePath: string):
  * 仓库文件的磁盘绝对路径。
  *
  * 桌面端适配器（FileSystemAdapter）提供 `getFullPath`；老版本只有 `getBasePath`
- * 时自己拼。都不是函数（比如移动端适配器）就返回 null，由调用方提示。
+ * 时自己构造。都不是函数（比如移动端适配器）就返回 null，由调用方提示。
  */
 export function absolutePathOf(app: App, file: TFile): string | null {
 	const adapter = app.vault.adapter as unknown as { getFullPath?: (path: string) => string };

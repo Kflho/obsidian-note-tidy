@@ -94,12 +94,12 @@ export function buildVaultBasenameMap(app: App): Map<string, string> {
 /**
  * 附件夹里的完整仓库路径（根目录统一处理成不带前导斜杠）。
  *
- * 单独抽出来是因为"先算名字、再决定最终文件名"的地方有两处：正常导入用它拼目标路径，
+ * 单独抽出来是因为"先算名字、再决定最终文件名"的地方有两处：正常导入用它生成目标路径，
  * 转格式之后（`img.png` → `img.webp`，见 `image/convert.ts`）也要用同一套规则重算一次。
  */
 export function vaultPathFor(folder: string, fileName: string): string {
 	// 先自己去掉首尾斜杠，别指望 normalizePath 保底：根目录（`/`）与"没有附件夹"（`''`）
-	// 必须拼出同一种形态，否则"这个路径有没有被占用"的检查会两处不一致
+	// 必须生成同一种形态，否则"这个路径有没有被占用"的检查会两处不一致
 	const clean = folder.replace(/^\/+|\/+$/g, '');
 	return normalizePath(clean === '' ? fileName : `${clean}/${fileName}`);
 }
@@ -145,7 +145,7 @@ function nameRegistry(app: App): Set<string> {
  *
  * ⚠️ 调用方传的 `ext` 必须是文件**最终**的扩展名（批量重命名就是它自己的扩展名；
  * 导入时交接转格式的那种方式见 `transfer.ts`：名字按目标格式生成，转码万一失败再换回原扩展名），
- * 否则两个"只差源扩展名"的名字会各自通过检查，最后落盘时撞在一起。
+ * 否则两个"只差源扩展名"的名字会各自通过检查，最后写入磁盘时重名。
  */
 export async function generateUniqueTargetPath(
 	app: App,

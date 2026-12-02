@@ -34,7 +34,7 @@ import * as path from 'path';
  *
  * 1. **脚本是常量**（`clipboardWorkerScript()`，不接任何参数），写到固定路径，
  *    内容没变就不重写；它不含任何用户内容，不用删。第一次执行完之后系统就接受这份字节了；
- * 2. **用户内容全部走旁边的数据文件**：这次要复制哪些图 / HTML / 纯文本由
+ * 2. **用户内容全部放在旁边的数据文件**：这次要复制哪些图 / HTML / 纯文本由
  *    `note-tidy-clipboard.json`、`.html`、`.txt` 三个固定名文件送进去（路径经 `-PayloadPath`
  *    参数传入，命令行因此也恒定），执行完即删；
  * 3. **插件加载时先空执行一次**（`prewarmClipboard`）：万一系统把结论作废了（换了病毒库），
@@ -43,7 +43,7 @@ import * as path from 'path';
  * ## 为什么不只用 `Set-Clipboard -Path`
  *
  * 那个命令只写文件列表，把位图那份挤掉；我们要的是**一份剪贴板里两种格式都有**：
- * 资源管理器粘出文件、聊天窗口贴出图片。所以自己拼 DataObject。
+ * 资源管理器粘出文件、聊天窗口贴出图片。所以自己构造 DataObject。
  * 同理**纯图片时不写文本格式**：CF_UNICODETEXT 与 CF_HDROP 同时存在时，有些程序
  * （Windows Terminal 就修过这个 bug）会把内容粘两遍。
  *
@@ -51,7 +51,7 @@ import * as path from 'path';
  *
  * 那是另一种诉求：QQ / 微信 里要贴出**图文混排**。这时写 HTML（CF_HTML）+ 纯文本，
  * 而且**一份位图都不放** —— 剪贴板里只要有位图，微信 / 企业微信 就直接采用位图格式，
- * 不再解析 HTML，粘贴后只剩一张图。拼 HTML 的规矩见 `rich-copy.ts`；
+ * 不再解析 HTML，粘贴后只剩一张图。构造 HTML 的规矩见 `rich-copy.ts`；
  * 写剪贴板的方式换成 Win32 原生接口（.NET 会改字节、顺序也不受控，理由见脚本里的注释）。
  * 纯图片（选区里没文字）仍然写入文件列表，行为不变：文件夹里能粘出文件。
  *
@@ -79,8 +79,8 @@ function fixedPayloadPath(): string {
 /**
  * 图文混排的原文写哪儿。
  *
- * 名字硬编码在脚本里（`note-tidy-clipboard.html`），这里按同一个目录拼出来 —— 改名字要两边一起改。
- * 不套 base64 直接落盘：选区一大段文字时 HTML 可能有几兆，套 base64 要多背 1/3 体积。
+ * 名字硬编码在脚本里（`note-tidy-clipboard.html`），这里按同一个目录构造出来 —— 改名字要两边一起改。
+ * 不套 base64 直接写入磁盘：选区一大段文字时 HTML 可能有几兆，套 base64 要多背 1/3 体积。
  */
 function fixedHtmlPath(): string {
 	return path.join(os.tmpdir(), 'note-tidy-clipboard.html');
@@ -121,7 +121,7 @@ export interface ClipboardCommand {
 export interface RichClipboardContent {
 	/** 纯文本形态（CF_UNICODETEXT）：选区原文 */
 	text: string;
-	/** HTML 形态（CF_HTML，UTF-8）：文字 + `<img>`，拼法见 `rich-copy.ts` */
+	/** HTML 形态（CF_HTML，UTF-8）：文字 + `<img>`，构造方法见 `rich-copy.ts` */
 	html: string;
 }
 
@@ -314,7 +314,7 @@ function workerCommand(
  *
  * Windows 的脚本与命令行都恒定，用户内容全在参数文件里（见文件头）。
  *
- * @param scriptPath 工作脚本落地路径（测试里可指定；默认系统临时目录下的固定名）
+ * @param scriptPath 工作脚本实际路径（测试里可指定；默认系统临时目录下的固定名）
  * @param payloadPath 参数文件路径（同上）
  * @returns 不支持识的平台 / 没有文件时返回 null，调用方据此给提示
  */
@@ -357,7 +357,7 @@ function runCommand(command: ClipboardCommand): Promise<void> {
 	});
 }
 
-/** 落盘文件必须带 BOM：Windows PowerShell 5.1 按 ANSI 读没有 BOM 的 .ps1，中文注释会变乱码 */
+/** 写入磁盘文件必须带 BOM：Windows PowerShell 5.1 按 ANSI 读没有 BOM 的 .ps1，中文注释会变乱码 */
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 
 /**
@@ -376,7 +376,7 @@ async function ensureScriptFile(file: { path: string; content: string }): Promis
 	await fs.writeFile(file.path, body);
 }
 
-/** 把这次的参数写给工作脚本；图文混排的原文单独落盘（见固定文件名的注释） */
+/** 把这次的参数写给工作脚本；图文混排的原文单独写入磁盘（见固定文件名的注释） */
 async function writePayloadFile(file: NonNullable<ClipboardCommand['payloadFile']>): Promise<void> {
 	await fs.writeFile(file.path, file.json, 'utf8');
 	if (file.html !== null) await fs.writeFile(fixedHtmlPath(), file.html, 'utf8');

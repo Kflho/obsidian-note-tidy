@@ -124,7 +124,7 @@ export interface ImageTransferSettings {
 	bangumiBlankLineBetweenPosts: boolean;
 	/**
 	 * 粘贴后自动排版粘贴范围：像聊天记录（有"用户名 + 时间戳"头部）就整段处理一次
-	 * （导入外部图片与排版），不像就只把整块缩进对齐到光标所在层（正文不改动）。
+	 * （导入外部图片与排版），不像就只把整块缩进对齐到光标所在层（正文内容不会改动）。
 	 */
 	autoFixChatLogOnPaste: boolean;
 	/**
@@ -244,7 +244,7 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	chatIndent: 'tab',
 	chatImageOrder: 'keep',
 	chatBlankLineBetweenMessages: false,
-	// 粘贴顺序有时与聊天窗口里的先后不一致（一次选多条时后一条先落地），
+	// 粘贴顺序有时与聊天窗口里的先后不一致（一次选多条时后一条先生效），
 	// 时间戳就在手边，默认按时间摆正 —— 只在相邻消息之间做，见 text/chat-log.ts
 	chatSortByTime: true,
 	// 去掉 @ 提及会删正文，默认关：要用的自己打开（设置 → 文本排版 → 提取为纯内容的格式）

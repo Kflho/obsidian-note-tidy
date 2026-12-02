@@ -32,14 +32,14 @@ export interface TransferSettings extends AttachmentLocationSettings, ImageNamin
 }
 
 /**
- * 把**一张已经在内存里**的图片存进附件夹：起名（按最终扩展名）→ 转格式 → 落盘。
+ * 把**一张已经在内存里**的图片存进附件夹：起名（按最终扩展名）→ 转格式 → 写入磁盘。
  *
  * 两条路共用：正文里的 `file:///…` 导入（`transferImagesInText`）与「粘贴图片」
  * （`tasks.importPastedImages`）。名字怎么起、要不要转格式、批次里怎么预留，只有这一份。
  *
  * @param reservedPaths 批次内已预留的完整路径（整库处理时跨笔记共用）
  * @param reservedBasenames 仓库级 basename 注册表（整库处理时跨笔记共用）
- * @returns 落盘的仓库文件（写盘失败直接抛给调用方，那一张跳过、其余照旧）
+ * @returns 写入磁盘的仓库文件（写盘失败直接抛给调用方，那一张跳过、其余照旧）
  */
 export async function importImageBytes(
 	app: App,
@@ -55,7 +55,7 @@ export async function importImageBytes(
 	const ext = rawExt.length > 10 || /[\\/:*?"<>|\s]/.test(rawExt) ? '' : rawExt;
 	const now = window.moment();
 	// 这张图最终会是什么格式：**名字按最终扩展名生成**（`generateUniqueTargetPath` 只处理
-	// "文件最终会有的名字"，撞了它自己会往后推一秒）。按源扩展名生成会出这种事：同一批里的
+	// "文件最终会有的名字"，重名时它自己会往后推一秒）。按源扩展名生成会出这种事：同一批里的
 	// png 与 jpg 在同一秒生成，两个名字各自"没被占"，可两张最终都叫 `xxx.webp`
 	// （2026-09 用户报告的"粘贴多张图只有第一张转了 webp"）。
 	const planned = plannedExtension(formatImageName(settings.imageNamePreset, ext, now), plan);
@@ -89,7 +89,7 @@ export async function importImageBytes(
 
 	const imported = await app.vault.createBinary(finalPath, converted?.bytes ?? source.bytes);
 	if (converted) {
-		// 命名时已经占过这个名字；这里再占一次只是保底，同一批里的后续图片不会撞上它
+		// 命名时已经占过这个名字；这里再占一次只是保底，同一批里的后续图片不会与它重名
 		reservedPaths.set(finalPath, '');
 		reservedBasenames.set(finalName, '');
 	}
@@ -152,7 +152,7 @@ export async function transferImagesInText(
 				fileBuffer.byteOffset + fileBuffer.byteLength
 			);
 
-			// 存图（起名 / 转格式 / 落盘）整段复用 `importImageBytes` —— 与「粘贴图片」同一条路
+			// 存图（起名 / 转格式 / 写入磁盘）整段复用 `importImageBytes` —— 与「粘贴图片」同一条路
 			const imported = await importImageBytes(
 				app,
 				settings,
@@ -205,7 +205,7 @@ export function remoteImageRe(): RegExp {
 /**
  * 把一段 Markdown 里的远程静态图片下载进附件夹，并换成内部 `![[...]]`。
  *
- * 复用 `importImageBytes` 的命名 / 转格式 / 预留逻辑，不另写一套落盘规则。
+ * 复用 `importImageBytes` 的命名 / 转格式 / 预留逻辑，不另写一套写入磁盘规则。
  * `fetchBytes` 由调用方注入（生产用 Obsidian 的 `requestUrl`，便于测试时替换）。
  * 下载失败的图片保留原链接，不影响其余楼层。
  */

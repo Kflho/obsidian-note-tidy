@@ -27,7 +27,7 @@ import { existsSync } from 'fs';
  *
  * 三条要照抄的行为：
  *
- * - **只吃 PNG**：喂 JPEG 之类进去它会报错退出，所以非 PNG 源在计划阶段就被挡掉（见 `shouldConvertFile`）；
+ * - **只支持 PNG**：喂 JPEG 之类进去它会报错退出，所以非 PNG 源在计划阶段就被挡掉（见 `shouldConvertFile`）；
  * - **质量档是 `min-max` 字符串**（`65-80`），不是我们那套 0–100 的单值；
  * - **退出码非 0 一律当"别用这次结果"**：质量达不到 `min` 时它会原样吐 24-bit PNG 并 `exit 99`
  *   （[官方说明](https://pngquant.org/) "won't be saved … will exit with status code 99"），
