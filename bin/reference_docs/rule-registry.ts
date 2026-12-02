@@ -1,7 +1,7 @@
 /**
  * 规则登记表：**一条规则一条记录**，把「规范出处 ↔ 设置开关 ↔ 实现 ↔ 测试」串起来。
  *
- * ## 为什么要有这张表
+ * ## 这张表的作用
  *
  * 排版规则是在笔记规范（vault 里的 `data/data note/data note.md`）里讨论出来的，
  * 代码这边靠注释里的"英文符号 1""标记命名 4"来标出处。讨论久了必然出事：
@@ -146,7 +146,7 @@ export const RULE_SECTIONS: RuleSection[] = [
 					symbols: ['imageFilesFromClipboard', 'pastedImageName', 'buildPasteText', 'isImageFile'],
 				},
 				tests: ['test/paste-images.test.ts', 'test/paste-watch.test.ts'],
-				note: '编辑器里粘贴**图片文件**时，`editor-paste` 里先看剪贴板有没有图片（`imageFilesFromClipboard`：`items` 里 `kind === "file"` 且识别得出是图片的；没有 `items` 才退回 `files`，两条路不合并否则会存两遍）。有就 `preventDefault` 自己接管，一次粘贴一批图全归我们：**一张一张**存进附件夹（`ImageTasks.pasteImages` → `savePastedImages` → `importImageBytes`，名字按 `image.unique-name` 那套不重名的规矩生成、格式按 `image.convert` 处理），再把剪贴板的文字与 `![[链接]]` 写进正文（`buildPasteText`：**文字在前、图片在后**，各占一行 —— `text/plain` 里没有图片占位符，相对位置给不出来），最后与其他插件的粘贴用同一套判据修一遍：文字像聊天记录就执行 `fixPastedRange`（同时套用默认尺寸，一次写回），不像就只套用默认尺寸（`image.paste-size`）。**为什么要接管**：这件事以前交给 Image Converter 的自动粘贴，但它那边是**并发**执行的（`handlePaste` / `handleDrop` 里都是 `files.map(async …)`）：一批图各算各的输出名，同一秒算出来的名字撞在一起，后写的那个直接 `File already exists` 丢图（2026-09 用户实测"粘两张只剩第一张"）；它既没有开关、也不看 `defaultPrevented`，所以我们只能让它别再管 —— **它的「Never process filenames」设为 `*`**（那一项只作用于它的自动粘贴 / 拖放，右键 Process image 与批量功能都还在），设置面板里这一项的说明里写着。两个前提缺一不可：这次粘贴**没人管**（`evt.defaultPrevented` 为真说明别的插件已经在存这些图了，我们不重复处理 —— 尺寸这一项照样执行，见 `image.paste-size`）、开关 `takeOverImagePaste` 开着。关掉开关就回到其他插件的粘贴那套流程（观察者 + 文本修复 + 尺寸等待表）',
+				note: '编辑器里粘贴**图片文件**时，`editor-paste` 里先看剪贴板有没有图片（`imageFilesFromClipboard`：`items` 里 `kind === "file"` 且识别得出是图片的；没有 `items` 才退回 `files`，两条路不合并否则会存两遍）。有就 `preventDefault` 自己接管，一次粘贴一批图全归我们：**一张一张**存进附件夹（`ImageTasks.pasteImages` → `savePastedImages` → `importImageBytes`，名字按 `image.unique-name` 那套不重名的规矩生成、格式按 `image.convert` 处理），再把剪贴板的文字与 `![[链接]]` 写进正文（`buildPasteText`：**文字在前、图片在后**，各占一行 —— `text/plain` 里没有图片占位符，相对位置给不出来），最后与其他插件的粘贴用同一套判据修一遍：文字像聊天记录就执行 `fixPastedRange`（同时套用默认尺寸，一次写回），不像就只套用默认尺寸（`image.paste-size`）。**接管的原因**：这件事以前交给 Image Converter 的自动粘贴，但它那边是**并发**执行的（`handlePaste` / `handleDrop` 里都是 `files.map(async …)`）：一批图各算各的输出名，同一秒算出来的名字撞在一起，后写的那个直接 `File already exists` 丢图（2026-09 用户实测"粘两张只剩第一张"）；它既没有开关、也不看 `defaultPrevented`，所以我们只能让它别再管 —— **它的「Never process filenames」设为 `*`**（那一项只作用于它的自动粘贴 / 拖放，右键 Process image 与批量功能都还在），设置面板里这一项的说明里写着。两个前提缺一不可：这次粘贴**没人管**（`evt.defaultPrevented` 为真说明别的插件已经在存这些图了，我们不重复处理 —— 尺寸这一项照样执行，见 `image.paste-size`）、开关 `takeOverImagePaste` 开着。关掉开关就回到其他插件的粘贴那套流程（观察者 + 文本修复 + 尺寸等待表）',
 			},
 			{
 				id: 'image.pngquant',
@@ -430,7 +430,7 @@ export const RULE_SECTIONS: RuleSection[] = [
 					],
 				},
 				tests: ['test/rich-copy.test.ts'],
-				note: '选区里既有文字又有图片时，这一份只写 **HTML（CF_HTML）与纯文本**：粘贴到 QQ / 微信 后就是"文字 + 图片"。**纯图片仍然走文件列表那条路**（文件夹里能粘出文件，行为不变）。四条规矩：① **混排里绝不能有文件列表**（2026-09 用户实测：只放 CF_HDROP 时 QQ 贴出来只有图片、没有文字 —— 它的粘贴处理是先看有没有文件，有文件就直接当图片上传，那段文字根本没机会出现）；代价是混选复制粘不到文件夹里，要图片文件就选纯图片；② **图片内嵌成 data URI**：QQ NT / 微信 是浏览器内核，从非 file 页面加载 `file:///` 子资源会被安全策略拦掉（图片无法显示），读不到 / 后缀不支持识 / 单张超 `MAX_EMBED_BYTES` / 合计超 `MAX_EMBED_TOTAL_BYTES` 时才退回 `file:///`；③ **CF_HTML 是 UTF-8 字节流**，头里的 StartHTML / EndHTML / StartFragment / EndFragment 是**字节**偏移、补零到固定宽度（10 位），中文一个字三字节 —— 按字符数算就会错位，程序解析出来是乱码（社区里"贴出来是问号"就是这个）；④ 混排时**一份位图都不放** —— 剪贴板里只要有 CF_BITMAP，微信 / 企业微信 就不再解析 HTML，粘贴后只剩一张图。写剪贴板的那一端见 `clipboard.ts` 的 `buildRichScript`',
+				note: '选区里既有文字又有图片时，这一份只写 **HTML（CF_HTML）与纯文本**：粘贴到 QQ / 微信 后就是"文字 + 图片"。**纯图片仍然走文件列表那条路**（文件夹里能粘出文件，行为不变）。四条规矩：① **混排里绝不能有文件列表**（2026-09 用户实测：只放 CF_HDROP 时 粘贴到 QQ 后只有图片、没有文字 —— 它的粘贴处理是先看有没有文件，有文件就直接当图片上传，那段文字根本没机会出现）；代价是混选复制粘不到文件夹里，要图片文件就选纯图片；② **图片内嵌成 data URI**：QQ NT / 微信 是浏览器内核，从非 file 页面加载 `file:///` 子资源会被安全策略拦掉（图片无法显示），读不到 / 后缀不支持识 / 单张超 `MAX_EMBED_BYTES` / 合计超 `MAX_EMBED_TOTAL_BYTES` 时才退回 `file:///`；③ **CF_HTML 是 UTF-8 字节流**，头里的 StartHTML / EndHTML / StartFragment / EndFragment 是**字节**偏移、补零到固定宽度（10 位），中文一个字三字节 —— 按字符数算就会错位，程序解析出来是乱码（社区里"贴出来是问号"就是这个）；④ 混排时**一份位图都不放** —— 剪贴板里只要有 CF_BITMAP，微信 / 企业微信 就不再解析 HTML，粘贴后只剩一张图。写剪贴板的那一端见 `clipboard.ts` 的 `buildRichScript`',
 			},
 			{
 				id: 'image.copy-menu',
