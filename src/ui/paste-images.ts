@@ -24,7 +24,7 @@ const EXTENSION_BY_MIME: Record<string, string> = {
 	'image/avif': 'avif',
 };
 
-/** 受管的图片扩展名（剪贴板里没有 MIME 时按它认） */
+/** 受管的图片扩展名（剪贴板里没有 MIME 时按它判断） */
 const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'heic', 'heif', 'avif'];
 
 /** 这张剪贴板里的图算不算我们要接管的图片 */
@@ -70,7 +70,7 @@ export function imageFilesFromClipboard(clipboard: DataTransfer | null): File[] 
  * 这张图存进仓库时用什么名字（命名模板靠扩展名判"要不要转格式"）。
  *
  * 剪贴板里的图常常没有文件名、或只有 `image` 这种没有扩展名的名字，那时按 MIME 补一个；
- * 实在识别不出来就给 `pasted-image.png`（存图那一步还会按魔数再认一遍，识别不出就保持原样）。
+ * 实在识别不出来就给 `pasted-image.png`（存图那一步还会按魔数再判断一次，识别不出就保持原样）。
  */
 export function pastedImageName(file: File): string {
 	const raw = file.name ?? '';

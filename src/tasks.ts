@@ -294,7 +294,7 @@ export class ImageTasks implements TaskActions {
 	}
 
 	/**
-	 * 整库重命名（命令面板入口）：先统计数量并让用户确认，再逐篇重命名。
+	 * 整库重命名（命令面板入口）：先统计数量并让用户确识别，再逐篇重命名。
 	 * @param force 为 true 时连已符合预设格式的图片也重命名
 	 */
 	async renameEntireVaultToPreset(force: boolean): Promise<void> {
@@ -791,7 +791,7 @@ export class ImageTasks implements TaskActions {
 	}
 
 	/**
-	 * 「清理未引用的图片」命令：先让用户确认，再执行（删除是破坏性操作）。
+	 * 「清理未引用的图片」命令：先让用户确识别，再执行（删除是破坏性操作）。
 	 *
 	 * 与「整理图片」中的清理步骤是同一个实现（`clearUnusedImages`），只是多一道确认。
 	 */

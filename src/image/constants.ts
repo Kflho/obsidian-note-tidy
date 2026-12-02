@@ -16,7 +16,7 @@
 /** 插件会导入 / 重命名的位图格式（小写，不含点） */
 export const MANAGED_IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'heic'] as const;
 
-/** 上面那份清单拼成的扩展名分支，供下面两个正则复用 */
+/** 上面那份清单拼成的扩展名分支，由下面两个正则表达式共用 */
 const EXT_ALTERNATION = MANAGED_IMAGE_EXTENSIONS.join('|');
 
 /** 链接末尾是不是受管的图片扩展名（大小写不敏感） */

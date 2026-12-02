@@ -52,14 +52,14 @@ export function isSpaceChar(char: string): boolean {
 const URI_TAIL_CHAR = String.raw`[^\s<>()\[\]（）【】〖〗《》〈〉「」『』〔〕“”‘’′″、。，；：！？…‥—～·]`;
 const URI_TAIL = `${URI_TAIL_CHAR}+`;
 
-/** `scheme://…`：`//` 是硬标志，任何 scheme 都认（http / file / obsidian / smb / ed2k / ws…） */
+/** `scheme://…`：`//` 是硬标志，任何 scheme 都支持（http / file / obsidian / smb / ed2k / ws…） */
 const SLASH_SCHEME_RE = new RegExp(String.raw`[A-Za-z][A-Za-z0-9+.\-]*://${URI_TAIL}`, 'g');
 
 /**
  * 不带 `//` 的 `scheme:…`：`magnet:`、`data:`、`mailto:`、`tel:`、`bitcoin:`…
  *
  * 这种写法跟"某个英文词 + 冒号"长得一模一样（`Note:this`），所以要求冒号后面
- * **紧贴着的这段文字里要有 URI 记号**（`?` `=` `&` `%` `#` `@` `/` `+` `;`）才认：
+ * **紧贴着的这段文字里要有 URI 记号**（`?` `=` `&` `%` `#` `@` `/` `+` `;`）才算：
  * `magnet:?xt=…`（`?`）、`data:text/plain;base64,…`（`/`）、`mailto:a@b.com`（`@`）、
  * `tel:+86…`（`+`）都算；`Note:this`、`word:word` 不算。
  */

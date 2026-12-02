@@ -178,7 +178,7 @@ export function hasTextBesidesImages(text: string, ranges: Array<{ from: number;
  *
  * **只编会破坏 URL 解析的那几个字符**（空格、`#`、`?`、`%`），中文原样留着：
  * 文档是 UTF-8，中文写在属性里没问题；而 QQ 这类程序拿到 src 后可能直接当路径去开文件
- * （`CreateFile` 认中文、不支持 `%E5%9B%BE` 这种转义），Chromium 那边两种写法都能解析 ——
+ * （`CreateFile` 接受中文、不支持 `%E5%9B%BE` 这种转义），Chromium 那边两种写法都能解析 ——
  * 原样留着是唯一两边都稳的写法。反斜杠先统一成正斜杠。
  */
 export function fileUrlOf(absolutePath: string): string {

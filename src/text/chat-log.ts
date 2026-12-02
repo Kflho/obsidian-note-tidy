@@ -41,7 +41,7 @@ export interface ChatLogOptions {
 	/** 是否去掉正文里的 `@昵称` 提及（见 stripMentions） */
 	stripMentions: boolean;
 	/**
-	 * 用户名列表（一行一个，见 `parseMentionNames`）：补上通用取法认不全的昵称，
+	 * 用户名列表（一行一个，见 `parseMentionNames`）：补上通用取法识别不全的昵称，
 	 * 名字中间带空格时靠它整段删掉。列表只是补充，没填的名字照样按空白与标点删。
 	 */
 	mentionNames: string[];
@@ -109,7 +109,7 @@ export function plainContentOptions(base: ChatLogOptions): ChatLogOptions {
  *
  * 两层共同的规则：
  *
- * - 半角 `@` 与全角 `＠` 都认；前面不能是词字符（`foo@bar.com` 里的 `@bar.com` 不算）；
+ * - 半角 `@` 与全角 `＠` 都支持；前面不能是词字符（`foo@bar.com` 里的 `@bar.com` 不算）；
  * - 提及外面套着 `「」` `『』` `"` 的，连外壳一起删；
  * - 提及后面的空白一并覆盖，前面那格留着当分隔（`你好 @张三 再见` → `你好 再见`）。
  */
@@ -126,7 +126,7 @@ function escapeRegExp(text: string): string {
 }
 
 /**
- * 解析「用户名列表」：一行一个，也认逗号、顿号分隔；开头的 `@` 去掉，重复的名字合并。
+ * 解析「用户名列表」：一行一个，也支持逗号、顿号分隔；开头的 `@` 去掉，重复的名字合并。
  *
  * 长的名字排前面，避免短名把长名截胡（列表里有"张三"和"张三丰"时，`@张三丰` 按后者删）。
  */
@@ -508,7 +508,7 @@ interface OutputBlock {
 	 * 消息块没有头部行，去掉第一行会删掉正文第一行（2026-11 报告的"粘贴后只剩一条"）。
 	 */
 	body: string;
-	/** 这条消息的时间排序键；null = 时间戳不完整，不参与排序 */
+	/** 这条消息的排序值（时间戳拼成的大整数）；null = 时间戳不完整，不参与排序 */
 	key: number | null;
 	/** 时间戳里写了日期（键是"年月日时分秒"），false 表示只有"时分秒" */
 	hasDate: boolean;
@@ -519,7 +519,7 @@ interface OutputBlock {
 }
 
 /**
- * 消息的时间排序键：`年月日时分秒`（或只有日期时的 `时分秒`）拼成一个大整数，直接比大小。
+ * 消息排序值：把 `年月日时分秒`（或只有日期时的 `时分秒`）拼成一个大整数，直接比大小。
  *
  * 只处理**同一形状**的时间戳：整段消息都写了日期（`09-27 19:41:38`，年份按当前年补）
  * 或者整段都只有时分秒，才比得出先后；一段里混着两种形状就不排 ——
@@ -880,12 +880,12 @@ export function formatChatLog(
 		const headerText = buildHeaderLine(userName, dateVal, normalizedTime, options);
 		if (headerText) currentMessage += `${headerText}\n`;
 
-		// 时间排序键：`09-27 19:41:38` 这种带日期的按"年月日时分秒"比，
+		// 排序值：`09-27 19:41:38` 这种带日期的按"年月日时分秒"比，
 		// 只有 `19:41:38` 的按"时分秒"比（两种形状不在同一段里混着比，见 messageSortKey）
 		currentHasDate = datePartStr !== '';
 		currentKey = messageSortKey(dateVal, normalizedTime, currentHasDate);
 
-		// 3. 正文边界计算：支持空行笔记剥离
+		// 3. 正文边界计算：同时去掉笔记里的空行
 		let boundary: number;
 		const searchStart = anchor.end;
 

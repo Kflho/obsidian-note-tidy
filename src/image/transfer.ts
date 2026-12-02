@@ -197,7 +197,7 @@ export function isImportableRemoteImage(url: string): boolean {
 	return /^https?:\/\//i.test(url.trim()) && REMOTE_IMPORT_EXT_RE.test(url.trim());
 }
 
-/** Markdown 图片里的 http(s) 地址；`![说明](<url>)` 也认 */
+/** Markdown 图片里的 http(s) 地址；`![说明](<url>)` 也支持 */
 export function remoteImageRe(): RegExp {
 	return /!\[([^\]]*)\]\((<?https?:\/\/[^)\s]+>?)\)/gi;
 }

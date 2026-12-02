@@ -11,7 +11,7 @@ import * as path from 'path';
  *
  * Electron / 网页的剪贴板 API 只能写"位图"（Windows 的 CF_DIB）：QQ、Word、微信
  * 这些只支持图片的程序可以粘贴图片，资源管理器则不能粘贴图片，粘贴后没有任何内容
- * （Image Toolkit 的复制图片就是这个问题）。资源管理器认的是**文件拖放列表**
+ * （Image Toolkit 的复制图片就是这个问题）。资源管理器依据的是**文件拖放列表**
  * （CF_HDROP），而 Electron 没有暴露这个格式（`clipboard.write` 只支持
  * text / html / image / rtf / bookmark），所以只能请系统自带的工具代劳：
  *
@@ -24,7 +24,7 @@ import * as path from 'path';
  * **每一份新脚本内容**都要送到云端判一次，判不出结果就干等到 10 秒超时（本机实测）：
  *
  * - 同一份内容第二次起 0.28 秒（判过的结论按**内容**缓存，2026-11 实测）；
- * - 换个文件名但字节一样，照样 0.28 秒 —— 缓存认的是内容，不是路径；
+ * - 换个文件名但字节一样，照样 0.28 秒 —— 缓存依据的是内容，不是路径；
  * - 同样的脚本只把"写剪贴板"那行去掉，第一次执行就 0.28 秒（`SetDataObject` 就是那个触发点）。
  *
  * 老写法把图片路径以 base64 写进脚本正文，于是**每复制一张图都产生一份新内容**，
@@ -33,7 +33,7 @@ import * as path from 'path';
  * 所以现在：
  *
  * 1. **脚本是常量**（`clipboardWorkerScript()`，不接任何参数），写到固定路径，
- *    内容没变就不重写；它不含任何用户内容，不用删。第一次执行完之后系统就认这份字节了；
+ *    内容没变就不重写；它不含任何用户内容，不用删。第一次执行完之后系统就接受这份字节了；
  * 2. **用户内容全部走旁边的数据文件**：这次要复制哪些图 / HTML / 纯文本由
  *    `note-tidy-clipboard.json`、`.html`、`.txt` 三个固定名文件送进去（路径经 `-PayloadPath`
  *    参数传入，命令行因此也恒定），执行完即删；
@@ -363,7 +363,7 @@ const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 /**
  * 把工作脚本写到固定路径 —— **内容恒定，所以只在缺了或不一样时写**。
  *
- * 写一次之后就一直留着：它不含用户内容，重写反而多事（内容一样，系统照样认）。
+ * 写一次之后就一直留着：它不含用户内容，重写反而多事（内容一样，系统同样接受）。
  */
 async function ensureScriptFile(file: { path: string; content: string }): Promise<void> {
 	const body = Buffer.concat([BOM, Buffer.from(file.content, 'utf8')]);

@@ -78,7 +78,7 @@ const SPACING_COMMANDS = [
 	'smallskip', 'medskip', 'bigskip', 'hfill', 'hfil', 'space',
 ];
 
-/** 粘连拆分时，后面最多认几个字母：再多就可能是 `\quadratic` 这类自定义宏，不碰 */
+/** 粘连拆分时，后面最多识别几个字母：再多就可能是 `\quadratic` 这类自定义宏，不碰 */
 const MAX_GLUED_LETTERS = 2;
 
 /**
@@ -638,7 +638,7 @@ function formatInlineMath(content: string): string {
 			}
 
 			// 行内公式的识别交给共用实现（inline-scan.readInlineMath）："`$` 内侧紧贴内容
-			// 才算公式"是 Obsidian 认不识别得出公式的前提，空格排版与智能公式用的是同一份判定。
+			// 才算公式"是 Obsidian 识别得出公式的前提，空格排版与智能公式用的是同一份判定。
 			// 调用点已经排除了 `$$`（显示公式定界符采用上面那种方式），所以 math 一定是 `$…$`
 			const math = readInlineMath(line, at, inCode);
 			if (!math) {

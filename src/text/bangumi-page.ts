@@ -81,7 +81,7 @@ export function stripHtmlTags(html: string): string {
 	return decodeEntities(html.replace(/<[^>]*>/g, '')).trim();
 }
 
-/** 读一个 HTML 属性；单双引号都认 */
+/** 读一个 HTML 属性；单双引号都支持 */
 function readAttribute(tag: string, name: string): string {
 	const pattern = new RegExp(`${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i');
 	const matched = tag.match(pattern);

@@ -284,7 +284,7 @@ function armMenu(doc: Document, context: ArmedMenu): void {
 }
 
 /**
- * 这次右键点在哪？三种作用域各自判断：
+ * 按右键位置判断作用域，三种情况分别处理：
  * 笔记里渲染出来的图片 → `image`；笔记正文 → `note`；文件浏览器 → `folder`。
  * 都不沾（画布、悬浮预览、状态栏…）就返回 null，那份菜单我们完全不管。
  */

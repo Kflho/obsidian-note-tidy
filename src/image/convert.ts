@@ -57,7 +57,7 @@ export type EncodeImage = (request: EncodeRequest) => Promise<ArrayBuffer | null
 /** 交给编码器的东西 */
 export interface EncodeRequest {
 	bytes: ArrayBuffer;
-	/** 源 MIME（照扩展名给；解码器自己会按魔数再认一遍） */
+	/** 源 MIME（照扩展名给；解码器自己会按魔数再判断一次） */
 	sourceMime: string;
 	/** 目标 MIME */
 	targetMime: string;
@@ -211,7 +211,7 @@ export function selectConvertibleImages<T extends { name: string; extension: str
 	return files.filter(file => managed.has(file.extension.toLowerCase()) && shouldConvertFile(file.name, plan));
 }
 
-/** 编码结果是不是真的那个格式（按魔数认，别信编码器说了什么） */
+/** 编码结果是不是真的那个格式（按魔数判断，别信编码器说了什么） */
 export function looksLikeFormat(bytes: ArrayBuffer, format: string): boolean {
 	const head = new Uint8Array(bytes.slice(0, 16));
 	if (head.length < 12) return false;

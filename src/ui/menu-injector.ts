@@ -327,7 +327,7 @@ export function installMenuInjector(menuClass: typeof Menu, options: MenuInjecto
 	const originalShowAtPosition = proto.showAtPosition;
 	if (typeof originalAddItem !== 'function' || proto.__noteTidyInjector === true) return false;
 
-	// 每次上膛都从干净状态开始（认的是"上下文对象本身"：arm 时每次都新建一个）
+	// 每次上膛都从干净状态开始（依据的是"上下文对象本身"：arm 时每次都新建一个）
 	let currentArmed: ArmedMenu | null = null;
 	/** 上膛编号：每次新上膛 +1，用来判断菜单身上的记号是不是这一次的 */
 	let armId = 0;
@@ -339,7 +339,7 @@ export function installMenuInjector(menuClass: typeof Menu, options: MenuInjecto
 	 * 判断错了就会把二级菜单的项当成"笔记菜单里有什么"（2026-09 的 bug）。
 	 */
 	let buffers = new Map<MarkedMenu, string[]>();
-	/** 这一轮最后建的那份菜单（万一某条路径不经过 show*，保底就认它 —— 主菜单通常最后建） */
+	/** 这一轮最后建的那份菜单（万一某条路径不经过 show*，保底就用它 —— 主菜单通常最后建） */
 	let lastMenu: MarkedMenu | null = null;
 	/** 真要显示的那份菜单里有哪些项（管理面板看的就是它） */
 	let detected: string[] = [];
@@ -423,7 +423,7 @@ export function installMenuInjector(menuClass: typeof Menu, options: MenuInjecto
 
 		const added = originalAddItem.call(this, builder);
 
-		// 保底：万一某条路径没经过 show*，菜单建完之后的微任务里认最后那份菜单
+		// 保底：万一某条路径没经过 show*，菜单建完之后的微任务里取最后那份菜单
 		if (!fallbackScheduled) {
 			fallbackScheduled = true;
 			queueMicrotask(() => {

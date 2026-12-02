@@ -1,7 +1,7 @@
 /**
  * Bangumi（bgm.tv）讨论页排版引擎。
  *
- * 与 QQ / 微信聊天记录（`chat-log.ts`）分开：那边靠"用户名 + 时间戳"认消息，
+ * 与 QQ / 微信聊天记录（`chat-log.ts`）分开：那边靠"用户名 + 时间戳"识别消息，
  * Bangumi 讨论页复制出来的纯文本没有用户名时间戳，只有楼层头 `#1 - 2025-9-15 20:15`，
  * 每条消息还带一段页面控件（`N 回复` / `收集` / `贴贴` / `顺序`）和贴贴计数。
  *
@@ -171,7 +171,7 @@ export function parseBangumiText(
 		while (bodyLines.length > 0 && (bodyLines[bodyLines.length - 1] ?? '').trim() === '') bodyLines.pop();
 		while (bodyLines.length > 0 && isPageControl(bodyLines[bodyLines.length - 1] ?? '')) bodyLines.pop();
 
-		// 贴贴计数：只剥块尾连续纯数字（最多 8 行），正文中间的数字行不动
+		// 贴贴计数：只去掉块尾连续纯数字（最多 8 行），正文中间的数字行不动
 		if (options.stripReactions !== false) {
 			let removed = 0;
 			while (
@@ -321,9 +321,9 @@ export function titleAsFileName(title: string): string {
  * 这段文本像不像复制进来的 Bangumi 讨论页（决定粘贴后要不要自动排版）。
  *
  * 判据分两档：
- * - 两个及以上楼层：认；
+ * - 两个及以上楼层：识别；
  * - 单个楼层：要有楼层头、用户名、正文，并且还留着 `...` / `贴贴` / `收集` / `顺序` /
- *   `回复` 这些复制残留之一 —— 单行手写的 `#1 - 2025-9-15 20:15` 不会被误认。
+ *   `回复` 这些复制残留之一 —— 单行手写的 `#1 - 2025-9-15 20:15` 不会被误判。
  */
 export function looksLikeBangumiLog(text: string): boolean {
 	const parsed = parseBangumiText(text);

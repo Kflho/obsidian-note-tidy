@@ -39,7 +39,7 @@ export function isExternalTarget(target: string): boolean {
 	return /^file:\/\//i.test(clean) || /^[a-zA-Z]:[\\/]/.test(clean) || clean.startsWith('\\\\');
 }
 
-/** 取路径里的文件名（认得 `/` 与 `\` 两种分隔符） */
+/** 取路径里的文件名（支持 `/` 与 `\` 两种分隔符） */
 export function baseNameOf(filePath: string): string {
 	const parts = filePath.split(/[\\/]/);
 	return parts[parts.length - 1] ?? filePath;

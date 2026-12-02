@@ -35,7 +35,7 @@ const UNITS = new Set<string>([
 	'KB', 'MB', 'GB', 'TB', 'bit', 'Byte', 'px', 'pt', 'dpi', 'ppi', 'fps',
 ]);
 
-/** 西文内容：字母 / 数字 / 公式 / 行内代码（`scope: 'latin'` 的符号认这个当"西文语境"） */
+/** 西文内容：字母 / 数字 / 公式 / 行内代码（`scope: 'latin'` 的符号按这一类算作"西文语境"） */
 export function isLatinContent(piece: Piece | null): boolean {
 	return piece !== null && (isForeign(piece) || isRawDigit(piece) || piece.kind === 'math');
 }
@@ -108,7 +108,7 @@ function defersToWrapper(piece: Piece): boolean {
 /**
  * 识别不出来的邻居：`other` 里没有自己规则的杂项（希腊字母 `ε`、`*`、`%`、`[`、`\` …）。
  *
- * 这些既不是中文也不是认得的符号，规则不敢替它们做主 —— 删空格会把
+ * 这些既不是中文也不是支持的符号，规则不敢替它们做主 —— 删空格会把
  * `(ε_r, ε_a)`、`test_XX_<被测函数>. m` 这类写法拆坏，所以遇到它们"不动"。
  */
 function isUnknownPiece(piece: Piece): boolean {
@@ -122,7 +122,7 @@ function isUnknownPiece(piece: Piece): boolean {
  * 所以这里的判断只是保底。
  *
  * - `space`（要一格）：邻居在规则的作用范围里就留一格（`word, word`、`A & B`、
- *   `1.矩阵指数` → `1. 矩阵指数`）；邻居是中文或认得的符号却不在范围内 → 贴紧
+ *   `1.矩阵指数` → `1. 矩阵指数`）；邻居是中文或支持的符号却不在范围内 → 贴紧
  *   （`甲 & 乙` → `甲&乙`、`如, ：` → `如,：`）；邻居识别不出来 → 不动；
  * - `none`（不留）：一律生效（`中文 ：内容` → `中文：内容`、`x ^ 2` → `x^2`）；
  * - 行首左边、行尾右边没有邻居，自然没有空格要判。
