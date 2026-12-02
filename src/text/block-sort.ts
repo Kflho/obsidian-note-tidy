@@ -54,7 +54,7 @@ const CHAT_HEADER_RE =
 /** 脚注定义：`[^1]: 内容` */
 const FOOTNOTE_RE = /^\[\^[^\]\s]+\]:/;
 
-/** 剥掉行首缩进与引用标记，得到"内容本身" */
+/** 去掉行首缩进与引用标记，得到"内容本身" */
 function analyze(line: string): { body: string; quoted: boolean } {
 	let rest = line.replace(/^[ \t]*/, '');
 	let quoted = false;

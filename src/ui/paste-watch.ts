@@ -6,57 +6,39 @@ import { PasteTakeoverHint, imageFilesFromClipboard, pastedImageName } from './p
 import { isCopyingImages } from '../image/clipboard';
 
 /**
- * 粘贴聊天记录时自动修好 —— **只修刚粘进来的那一段**（设置里可开关，见 `autoFixChatLogOnPaste`）。
+ * 粘贴后的自动处理：只在粘贴范围内执行（三个开关见 `pasteFixPlanFrom`）。
  *
- * ## 为什么不再修整篇
+ * 粘贴范围由粘贴前的光标位置与粘贴后的光标位置确定，因此不必判断
+ * "一条消息的正文到哪儿结束"，也不会改动笔记其余部分。处理规则登记在
+ * `bin/reference_docs/rule-registry.ts` 的 `cross.auto-fix-paste`。
  *
- * 整篇排版绕不开一个取舍：*一条消息的正文到哪儿结束*。作者自己接在消息下面写的行
- * （`06集` 这类小标题、自己插的截图）与消息正文之间没有空行时，整篇排版只能把它们算作正文
- * —— 猜过两次都猜错（见 `structure.chat-log` 的登记说明）。
+ * ## 流程
  *
- * 而"刚粘进来的那一段"是**确定的**：粘贴开始时记下光标位置，粘贴放进编辑器后，
- * 从那个位置到光标之间的就是这次粘贴进文档的全部内容。于是不需要猜，也不会碰到
- * 你自己写的东西。
+ * 1. `editor-paste`：登记粘贴起点。此时剪贴板内容还没写入文档（由 CodeMirror 的处理器插入），
+ *    本插件不阻止这次粘贴。
+ * 2. `editor-change`：把 `[粘贴起点, 光标处)` 交给 `ImageTasks.fixPastedRange`，由 `fixPastedRange`
+ *    按开关执行三项：导入外部图片（`file:///D:\…` 换成内部链接）、排版、套用默认尺寸（`|宽x高`）。
+ *    三项合并在同一次写回里，不写盘，撤销一次一起回退。
+ * 3. 保底定时器（`PASTE_FALLBACK_MS`）：编辑器一直没有变化时丢弃等待记录。
  *
- * ## 三步
+ * ## 粘贴图片的尺寸
  *
- * 1. `editor-paste`：只登记（那时内容还没进文档 —— Obsidian 的剪贴板管理器发这个事件，
- *    真正插入内容的是 CodeMirror 的处理器，排在我们后面）。不阻止这次粘贴。
- * 2. `editor-change`：粘贴放进编辑器了。把这一段（`[粘贴起点, 光标处)`）整个交给
- *    `ImageTasks.fixPastedRange`，由它按**各自的开关**做三件事（见 `pasteFixPlanFrom`）：
- *    **收图**（这段里的 `file:///D:\…` 外部图片复制进仓库、换成内部链接）、
- *    **排版**（像聊天记录就整段排；不像就一个字的正文都不改，只把整块缩进对齐到光标那一层 ——
- *    编辑器粘贴只把第一行放在光标那一列、其余行从第 0 列开始）、
- *    **套尺寸**（`|宽x高`）。三件事合并在**同一次写回**里，**不写盘**
- *    （走编辑器自己的保存路径），撤销一次一起回退，笔记其余部分一个字符都不动。
- * 3. 保底定时器（`PASTE_FALLBACK_MS`）：编辑器迟迟没有变化（这次粘贴被别的插件吞了、
- *    视图不是 Markdown 视图……）就把这笔等待丢掉 —— 宁可什么都不做，也绝不去动整篇。
- *
- * ## 还有一笔：粘贴进来的图片套尺寸（`autoSetImageSizeOnPaste`）
- *
- * 同一段范围里的第三件事：把里面的图片按「图片大小」那套预设加上 `|宽x高`。
- * **我们自己的粘贴**由 `fixPastedRange` 同时做掉（同一次写回）；**别人家的粘贴**
- * （Obsidian 自己存下的截图、别的插件插进来的图）由 `sizePastedRange` 单独做 ——
- * 那一段不归我们处理，就只补尺寸。
- *
- * 它与前两件事有两处不同，都是被"粘贴图片"这件事本身逼出来的：
- *
- * - **别的插件接管了也要跟着**：Image Converter 会 `preventDefault` 自己处理图片文件，
- *   但它同样把图片存进仓库、把链接插进正文 —— 那正是要套尺寸的图片；
- * - **要盯着看一会儿**（`PasteSizeWatcher`）：一次粘贴可能分几次放进编辑器（粘贴多张图时
- *   逐张存盘 / 转码，每存好一张才插一条链接），所以粘贴后几秒内每变一次就再看一眼。
+ * `PasteSizeWatcher` 在粘贴后的若干秒内，每次编辑器变化都重新交出 `[起点, 光标处)`：
+ * 一次粘贴可能分几次写入编辑器（逐张存盘 / 转码，每存好一张才插一条链接），
+ * 取到一次就结束会漏掉后面的图片。本插件接管的粘贴由 `fixPastedRange` 一次处理完，
+ * 其余粘贴由 `sizePastedRange` 处理；其他插件接管粘贴时同样要处理尺寸。
  */
 
-/** 等待表里这一笔的最长寿命：到点还没等到编辑器变化就丢掉 */
+/** 等待记录的最长存活时间：超时仍未等到编辑器变化就丢弃 */
 export const PASTE_FALLBACK_MS = 5000;
 
-/** 「粘贴的图片套尺寸」那一笔：编辑器安静这么久（一直没人动）就丢掉 */
+/** 「粘贴的图片套用默认尺寸」的等待记录：编辑器连续这么久没有变化就丢弃 */
 export const PASTE_SIZE_IDLE_MS = 5000;
 
-/** 那一笔的总寿命上限：一直有人在改也总有个头，免得用户随手打字把它一直续下去 */
+/** 等待记录的总时长上限：持续编辑也不会无限延长 */
 export const PASTE_SIZE_MAX_MS = 20000;
 
-/** 这次粘贴落在哪儿：哪个编辑器、从哪个字符偏移开始 */
+/** 一次粘贴的位置：编辑器实例与起点偏移 */
 export interface PasteTarget {
 	editor: Editor;
 	file: TFile;
@@ -65,7 +47,7 @@ export interface PasteTarget {
 }
 
 export interface PasteFixSchedulerOptions {
-	/** 时间到了 / 编辑器变了：把这一笔交给调用方（由它读回那段文字并收拾） */
+	/** 时间到了 / 编辑器变了：把等待记录交给调用方（由调用方读回粘贴范围的文字并处理） */
 	take: (target: PasteTarget) => void;
 	/** 保底时长，默认 `PASTE_FALLBACK_MS` */
 	fallbackMs?: number;
@@ -75,11 +57,11 @@ export interface PasteFixSchedulerOptions {
 }
 
 /**
- * "刚粘过、等着修"的等待表（按笔记路径记，一篇只留最后一笔）。
+ * 等待表：按笔记路径登记，一篇只保留最后一条等待记录。
  *
- * 一笔等待只有两种下场：编辑器真的变了（`onEditorChange` → 取出交给调用方），
- * 或者超时（保底定时器 → 直接丢掉）。**摘掉之后才回调** —— 我们自己的
- * `replaceRange` 也会触发 `editor-change`，不摘就会自己触发自己。
+ * 一条等待记录只有两种结果：编辑器变化（`onEditorChange` 取出记录交给调用方）或超时
+ * （保底定时器丢弃记录）。回调之前先移除记录：本插件自己的 `replaceRange`
+ * 同样会触发 `editor-change`，不移除会重复处理。
  */
 export class PasteFixScheduler {
 	private readonly pending = new Map<string, { target: PasteTarget; timer: number }>();
@@ -95,12 +77,12 @@ export class PasteFixScheduler {
 		this.clearTimer = options.clearTimer ?? ((id) => { window.clearTimeout(id); });
 	}
 
-	/** 还在等编辑器变化的笔数（测试与调试用） */
+	/** 还在等编辑器变化的记录数（测试与调试用） */
 	get size(): number {
 		return this.pending.size;
 	}
 
-	/** 记下"刚往这篇笔记里粘了东西"：等编辑器变化，再交出这一笔 */
+	/** 登记一次粘贴：编辑器变化后交出等待记录 */
 	schedule(target: PasteTarget): void {
 		this.forget(target.file.path);
 		const timer = this.setTimer(() => { this.forget(target.file.path); }, this.fallbackMs);
@@ -108,10 +90,10 @@ export class PasteFixScheduler {
 	}
 
 	/**
-	 * 编辑器里的内容变了：是等着的那篇就把这一笔交出去（返回是否命中）。
+	 * 编辑器内容变化：等待表里有这篇笔记的记录时，交出记录并返回 true。
 	 *
-	 * @param editor 变化的那个编辑器实例；与登记时不是同一个（换了面板 / 弹出窗口）则不放行，
-	 *   免得拿着别处的偏移去改这篇笔记
+	 * @param editor 发生变化的编辑器实例。与登记时的实例不同（换了面板 / 弹出窗口）时返回 false，
+	 *   避免用其他文档的偏移改动这篇笔记
 	 */
 	onEditorChange(editor: Editor, file: TFile): boolean {
 		const entry = this.pending.get(file.path);
@@ -122,14 +104,14 @@ export class PasteFixScheduler {
 		return true;
 	}
 
-	/** 插件卸载：清掉所有等待，卸载之后不再动手 */
+	/** 插件卸载：清除所有等待记录，之后不再处理 */
 	dispose(): void {
 		for (const path of [...this.pending.keys()]) {
 			this.forget(path);
 		}
 	}
 
-	/** 撤销一笔等待（连同它的保底定时器） */
+	/** 移除一条等待记录（连同它的保底定时器） */
 	private forget(path: string): void {
 		const entry = this.pending.get(path);
 		if (!entry) return;
@@ -138,7 +120,7 @@ export class PasteFixScheduler {
 	}
 }
 
-/** 光标/选区在编辑器里的字符偏移（不好取时按 0 算：那一段会读成空，等于不修） */
+/** 光标 / 选区在编辑器里的字符偏移；取不到时返回 0，粘贴范围读成空，不做修改 */
 function offsetOf(editor: Editor, which: 'from' | 'to'): number {
 	try {
 		return editor.posToOffset(editor.getCursor(which));
@@ -150,7 +132,7 @@ function offsetOf(editor: Editor, which: 'from' | 'to'): number {
 /**
  * 把剪贴板里的图片读成字节再交给任务层（`ImageTasks.pasteImages`）。
  *
- * 读不出来的那一张只打日志、跳过，其余照旧 —— 与导入那条路一个态度。
+ * 读不出来的图片只记录日志并跳过，其余图片照常处理（与导入流程一致）。
  * 这里**不 await**（事件处理器是同步的），但保证顺序：一张一张读、读完整批再写正文。
  */
 async function pasteImagesFromClipboard(
@@ -174,28 +156,24 @@ async function pasteImagesFromClipboard(
 }
 
 export interface PasteSizeWatcherOptions {
-	/** 编辑器安静多久就把这笔丢掉，默认 `PASTE_SIZE_IDLE_MS` */
+	/** 编辑器连续多久没有变化就丢弃等待记录，默认 `PASTE_SIZE_IDLE_MS` */
 	idleMs?: number;
-	/** 一笔观望的总寿命，默认 `PASTE_SIZE_MAX_MS` */
+	/** 等待记录的总时长上限，默认 `PASTE_SIZE_MAX_MS` */
 	maxMs?: number;
 	/** 定时器（测试里换成手动控制） */
 	setTimer?: (handler: () => void, ms: number) => number;
 	clearTimer?: (id: number) => void;
-	/** 取当前时刻（只用来算总寿命；测试里注入假时钟） */
+	/** 取当前时刻（只用于总时长上限；测试里注入假时钟） */
 	now?: () => number;
 }
 
 /**
- * 「粘贴进来的图片要套尺寸」的观望表（按笔记路径记，一篇只留最后一笔）。
+ * 「粘贴进来的图片套用默认尺寸」的等待表：按笔记路径登记，一篇只保留最后一条记录。
  *
- * 为什么不像文本修复那样"一笔只做一次"：**一次粘贴可能分好几次放进编辑器** ——
- * 粘贴多张图时 Obsidian（或 Image Converter）逐张存盘 / 转码，每存好一张才插一条链接。
- * 第一笔 `editor-change` 只看得到第一张，一笔即摘的话后面几张就漏了。
- *
- * 所以改成"观望"：粘贴后每变一次就把 `[起点, 光标处)` 交出去一次（重复执行是幂等的 ——
- * 已经有尺寸的图片不会再动），编辑器安静 `idleMs` 才丢掉；总寿命不超过 `maxMs`，
- * 免得用户随手打字把这笔观望一直续下去。**摘掉之后才回调**这件事在这里同样成立：
- * 调用方要拿它返回的 target 去异步改正文，而改正文又会触发 `editor-change`。
+ * 与 `PasteFixScheduler` 的区别是不在第一次变化后结束：一次粘贴可能分几次写入编辑器
+ * （粘贴多张图时逐张存盘 / 转码，每存好一张才插一条链接），因此在编辑器连续 `idleMs`
+ * 没有变化之前，每次变化都重新交出 `[起点, 光标处)`。重复执行幂等（已有尺寸的图片不再改动）；
+ * 总时长不超过 `maxMs`。回调前先移除记录，理由同 `PasteFixScheduler`。
  */
 export class PasteSizeWatcher {
 	private readonly pending = new Map<string, { target: PasteTarget; timer: number; startedAt: number }>();
@@ -213,12 +191,12 @@ export class PasteSizeWatcher {
 		this.now = options.now ?? (() => Date.now());
 	}
 
-	/** 还在观望的笔数（测试与调试用） */
+	/** 还在等待的记录数（测试与调试用） */
 	get size(): number {
 		return this.pending.size;
 	}
 
-	/** 记下"刚往这篇笔记里粘了东西"：后面的每一次编辑器变化都再看一眼 */
+	/** 登记一次粘贴：后面的每一次编辑器变化都重新计时 */
 	schedule(target: PasteTarget): void {
 		this.forget(target.file.path);
 		const entry = { target, timer: 0, startedAt: this.now() };
@@ -227,16 +205,16 @@ export class PasteSizeWatcher {
 	}
 
 	/**
-	 * 编辑器里的内容变了：是等着的那篇就续一次时，并把这一笔交出去（返回是否命中）。
+	 * 编辑器内容变化：等待表里有这篇笔记的记录时重新计时，交出记录并返回该记录。
 	 *
 	 * 与文本修复的等待表同一套判定：笔记对不上、编辑器实例对不上（换了面板 / 弹出窗口）
-	 * 都不放行 —— 免得拿着别处的偏移去改这篇笔记。
+	 * 时返回 null，避免用其他文档的偏移改动这篇笔记。
 	 */
 	onEditorChange(editor: Editor, file: TFile): PasteTarget | null {
 		const entry = this.pending.get(file.path);
 		if (!entry || entry.target.editor !== editor) return null;
 
-		// 总寿命到点：这笔观望作废（用户可能已经在别处打字了，别再跟着他改）
+		// 超过总时长上限：丢弃等待记录（用户可能已经在别处编辑）
 		if (this.now() - entry.startedAt > this.maxMs) {
 			this.forget(file.path);
 			return null;
@@ -246,20 +224,20 @@ export class PasteSizeWatcher {
 		return entry.target;
 	}
 
-	/** 插件卸载：清掉所有观望，卸载之后不再动手 */
+	/** 插件卸载：清除所有等待记录，卸载之后不再处理 */
 	dispose(): void {
 		for (const path of [...this.pending.keys()]) {
 			this.forget(path);
 		}
 	}
 
-	/** 重新计时（每一次编辑器变化都算"还在动"） */
+	/** 重新计时（每一次编辑器变化都算一次活动） */
 	private arm(path: string, entry: { timer: number }): void {
 		this.clearTimer(entry.timer);
 		entry.timer = this.setTimer(() => { this.forget(path); }, this.idleMs);
 	}
 
-	/** 撤销一笔观望（连同它的定时器） */
+	/** 移除一条等待记录（连同它的定时器） */
 	private forget(path: string): void {
 		const entry = this.pending.get(path);
 		if (!entry) return;
@@ -269,16 +247,16 @@ export class PasteSizeWatcher {
 }
 
 /**
- * 注册粘贴相关的三笔（main.ts 调用）：
+ * 注册粘贴相关的三项处理（main.ts 调用）：
  *
- * 1. **粘贴图片由我们接管**（`takeOverImagePaste`，默认开）：剪贴板里带图片文件时自己存
- *    （见 `ui/paste-images.ts` 的文件头 —— 别的插件那条并发粘贴会丢图）；
- * 2. **粘贴后自动收拾这一段**（`ImageTasks.fixPastedRange`）：**收图**（`autoTransferImagesOnPaste`）、
- *    **排版**（`autoFixChatLogOnPaste`：像聊天记录就整段排，不像就只对齐整块缩进）、
- *    **套尺寸**（`autoSetImageSizeOnPaste`）三件事各认各的开关，一次写回；
- * 3. **别人家的粘贴只补尺寸**（`sizePastedRange`）：那一段不归我们处理。
+ * 1. **粘贴图片由本插件接管**（`takeOverImagePaste`，默认开）：剪贴板里带图片文件时自己存，
+ *    避免其他插件的并发粘贴丢图（见 `ui/paste-images.ts`）；
+ * 2. **粘贴后自动处理粘贴范围**（`ImageTasks.fixPastedRange`）：导入外部图片
+ *    （`autoTransferImagesOnPaste`）、排版（`autoFixChatLogOnPaste`）、套用默认尺寸
+ *    （`autoSetImageSizeOnPaste`）三项各自受对应开关控制，一次写回；
+ * 3. **其他插件的粘贴只补尺寸**（`sizePastedRange`）：粘贴范围由其他插件写入，本插件只处理尺寸。
  *
- * 后两笔共用同一套范围判定（`[粘贴起点, 光标处)`）。
+ * 后两项共用同一套范围判定（`[粘贴起点, 光标处)`）。
  *
  * @param getSettings 开关实时读取（设置面板改完立刻生效，不用重载插件）
  */
@@ -287,21 +265,20 @@ export function registerPasteAutoFix(
 	actions: TaskActions,
 	getSettings: () => ImageTransferSettings
 ): void {
-	// 文本那一笔：粘贴放进编辑器后把"刚粘的那一段"整个交给任务层
-	// （收图 / 排版 / 套尺寸三件事各自认开关，见 `pasteFixPlanFrom`；三件事全关时任务自己立刻返回）
+	// 文本处理：把粘贴范围交给任务层（三项开关见 `pasteFixPlanFrom`；三项全关时任务层直接返回）
 	const pendingTextFix: { target: PasteTarget | null } = { target: null };
 	const scheduler = new PasteFixScheduler({ take: (target) => { pendingTextFix.target = target; } });
 	plugin.register(() => { scheduler.dispose(); });
 
-	// 尺寸那一笔：观望式（见 PasteSizeWatcher），与文本修复互不影响
+	// 尺寸处理：按等待表执行（见 `PasteSizeWatcher`），与文本处理互不影响
 	const sizeWatcher = new PasteSizeWatcher();
 	plugin.register(() => { sizeWatcher.dispose(); });
 
-	// 「这次粘贴被别人抢走了」的提醒（一次会话一次）：见 `PasteTakeoverHint`
+	// 「其他插件已接管这次粘贴」的提醒（一次会话只说一次）：见 `PasteTakeoverHint`
 	const takeoverHint = new PasteTakeoverHint(message => { new Notice(message); });
 
-	// ① 粘贴：先看这次粘贴里有没有图片文件 —— 有就是**我们的活**（自己存图 + 写正文），
-	//    没有才回到"只看一眼粘在哪儿、等编辑器变化"那套观察者路子。
+	// ① 粘贴：剪贴板里带图片文件时由本插件存图并写正文，
+	//    否则登记粘贴位置，等编辑器变化后再处理。
 	const handlePaste = (evt: ClipboardEvent, editor: Editor, info: MarkdownView | MarkdownFileInfo): void => {
 		const file = info.file ?? null;
 		if (!file) return;
@@ -317,18 +294,15 @@ export function registerPasteAutoFix(
 			return;
 		}
 
-		// 图片被别的插件抢走了（它已经 preventDefault）：我们不重复处理（那会存两份），
-		// 但一次粘多张时要提醒一句 —— 它那条路会撞名丢图，而让开它的开关在它自己设置里。
-		// 只粘一张时不唠叨：那条路单张是好的（没撞名可言），提示只会变成噪音
+		// 其他插件已接管这次粘贴：不重复保存图片（会存两份）。一次粘贴多张时给出提示：
+		// 其他插件的实现会因重名丢图，关闭它的开关在它自己的设置里；单张不会重名，不必提示。
 		if (takeover && evt.defaultPrevented && clipboardImages.length > 1) {
 			takeoverHint.maybeShow();
 		}
 
-		// 粘贴图片：剪贴板里带图片文件时我们自己来（`takeOverImagePaste`，默认开）。
-		// 其他插件的自动粘贴会并发执行，一次粘多张会算出同一个输出名、后写的直接丢图
-		// （2026-09 用户实测"粘两张只剩第一张"），所以这件事得由一张一张来的我们做。
-		// 前提：这次粘贴**没人管**、开关开着。接下来尺寸与排版都在 `pasteImages` 里
-		// 顺着做掉，不再走下面那两笔。
+		// 剪贴板里带图片文件、且没有其他插件处理这次粘贴时，由本插件一张一张存盘
+		// （其他插件的自动粘贴并发执行，一次粘贴多张会因重名丢图）。
+		// 尺寸与排版随后在 `pasteImages` 里一起完成，不再经过下面两项处理。
 		if (!evt.defaultPrevented && clipboardImages.length > 0) {
 			evt.preventDefault();
 			const to = Math.max(offsetOf(editor, 'from'), offsetOf(editor, 'to'));
@@ -337,21 +311,21 @@ export function registerPasteAutoFix(
 			return;
 		}
 
-		// 图片尺寸这一笔**谁接管这次粘贴都要跟着**：别的插件会 preventDefault 自己
-		// 处理剪贴板里的图片文件，但它同样把图片存进仓库、把链接插进正文 —— 那正是要套尺寸的图片
+		// 尺寸：无论谁接管这次粘贴都要处理。其他插件接管时同样会把图片存入仓库、
+		// 把链接写入正文，那些图片同样需要套用默认尺寸
 		if (getSettings().autoSetImageSizeOnPaste === true) {
 			sizeWatcher.schedule({ editor, file, start });
 		}
 
-		// 文本修复不一样：别的插件已经接管了这次粘贴就不凑热闹
-		// （插进来的不一定是剪贴板里那些内容，拿去排版没有道理）
+		// 文本处理不同：其他插件已接管这次粘贴时不参与
+		// （写入的内容不一定是剪贴板里的内容，排版没有意义）
 		if (evt.defaultPrevented) return;
 		scheduler.schedule({ editor, file, start });
 	};
 
 	plugin.registerEvent(plugin.app.workspace.on('editor-paste', handlePaste));
 
-	// ② 粘贴放进编辑器：正是等着的那一篇就把刚粘的那段交出去
+	// ② 粘贴写入编辑器：等待表里有这篇笔记的记录就交出记录
 	const handleEditorChange = (editor: Editor, info: MarkdownView | MarkdownFileInfo): void => {
 		const file = info.file ?? null;
 		if (!file) return;
@@ -363,8 +337,8 @@ export function registerPasteAutoFix(
 		const fixTarget = pendingTextFix.target as PasteTarget | null;
 		const sizeTarget = sizeWatcher.onEditorChange(editor, file);
 
-		// 我们自己的粘贴：整段交给任务层（收图 / 排版 / 套尺寸各认开关，一次写回）。
-		// 尺寸那一笔也归它 —— 它已经看过这一段的图片，不必再单独执行一次
+		// 本插件接管的粘贴：把粘贴范围交给任务层（导入外部图片 / 排版 / 套用默认尺寸，一次写回），
+		// 尺寸由任务层一并处理，不再单独执行
 		if (textHit && fixTarget) {
 			void actions.fixPastedRange(fixTarget.file, fixTarget.editor, fixTarget.start);
 			return;

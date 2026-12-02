@@ -46,7 +46,7 @@ export function emptyHiddenItems(): HiddenItems {
 	return { image: [], note: [], folder: [] };
 }
 
-/** 解析设置里那段文本；认不出作用域的行按"图片"算（老数据的写法） */
+/** 解析设置里那段文本；识别不出作用域的行按"图片"算（老数据的写法） */
 export function parseHiddenItems(raw: string): HiddenItems {
 	const hidden = emptyHiddenItems();
 
@@ -60,7 +60,7 @@ export function parseHiddenItems(raw: string): HiddenItems {
 
 		const match = /^([^:：]{1,10})\s*[:：]\s*(.+)$/.exec(text);
 		const scope = match ? LABEL_TO_SCOPE[(match[1] ?? '').trim()] : undefined;
-		// 认不出前缀（比如标题里本来就有冒号）时，整行都算标题，按图片算
+		// 识别不出前缀（比如标题里本来就有冒号）时，整行都算标题，按图片算
 		const title = (scope ? match?.[2] ?? '' : text).trim();
 		if (title === '') continue;
 
@@ -103,7 +103,7 @@ export function withHiddenItem(hidden: HiddenItems, scope: MenuScope, title: str
 /**
  * 管理面板在一层菜单里要列出的项：**检测到的（按用户看到的顺序）+ 名单里那些这次没检测到的**。
  *
- * 为什么必须并上后者（2026-09 用户报的 bug）：隐藏是在菜单里"摘掉"实现的 ——
+ * 为什么必须并上后者（2026-09 用户报告的 bug）：隐藏是在菜单里"摘掉"实现的 ——
  * `addItem` 那一刻不加它，来不及拦的还要在显示之后从 DOM 里摘掉。所以下一次右键时
  * **它已经不在菜单里了**，检测结果里当然也没有它；面板要是只列检测结果，用户关掉一项之后
  * 就再也找不到那个开关，等于永远打不开（用户原话："关掉的选项就不显示了，也就是永远打不开了"）。

@@ -153,7 +153,7 @@ export function copyMenuTitle(count: number): string {
  * - 「管理右键菜单」：**三个菜单里都给**。它就是这套管理功能的入口，
  *   哪个菜单里没有它，用户在那个菜单里就找不到北（2026-09 的反馈）。
  *
- * 开关一律"开着 = 显示"。**自己的项只认自己的开关，绝不走"按标题隐藏"那条路**
+ * 开关一律"开着 = 显示"。**自己的项只受自己的开关控制，不走"按标题隐藏"那条路**
  * （见 menu-injector.ts 的 OWN_MENU_ITEM）。
  */
 export function ownMenuEntries(options: {
@@ -255,7 +255,7 @@ export function editorImageRefs(editor: Editor): ImageRef[] {
  * 不能把 `editorImagePicks` 当作"选区"：没有选区时，它返回光标所在的那一条图片引用。
  * 在实时预览里点击图片、滚动滚轮都不会移动编辑器光标；光标停在上一次点击的图片上时，
  * 右键另一张图片，菜单会复制上一次那张图片（2026-11 用户报告：复制一张图片后，右键另一张
- * 图片，粘贴出来仍是第一张）。图片右键菜单需要用户实际选中的内容，因此本函数只认
+ * 图片，粘贴后仍是第一张）。图片右键菜单需要用户实际选中的内容，因此本函数只处理
  * `getCursor('from')` 到 `('to')` 之间的正文；光标位置不参与判断。
  */
 export function selectedImageRefs(editor: Editor): ImageRef[] {
@@ -274,7 +274,7 @@ let armed: ArmedMenu | null = null;
 function armMenu(doc: Document, context: ArmedMenu): void {
 	armed = context;
 
-	// 下膛只认自己这一次（连着右键两下时，先来的那个定时器不能把后来的清掉）
+	// 解除上膛时只处理本次操作（连着右键两下时，先来的那个定时器不能把后来的清掉）
 	const disarm = (): void => {
 		if (armed === context) armed = null;
 	};

@@ -68,7 +68,7 @@ export interface PasteImage {
 	bytes: ArrayBuffer;
 }
 
-/** 一段内容要做的几件事（收图 / 排版 / 套尺寸各自认开关）：`PasteFixPlan` 就是这个形状 */
+/** 一段内容要做的几项处理（导入外部图片 / 排版 / 套用默认尺寸，各自按开关执行）：`PasteFixPlan` 就是这个形状 */
 interface RangeFixPlan {
 	transfer: boolean;
 	typeset: boolean;
@@ -80,11 +80,11 @@ interface RangeFixResult {
 	status: 'fixed' | 'unchanged' | 'skipped';
 	/** 这一段被当成聊天记录排版了吗（决定提示语） */
 	chatLog: boolean;
-	/** 这一趟导入仓库的图片数 */
+	/** 这一次导入仓库的图片数 */
 	imported: number;
 }
 
-/** 「排版选中内容」那一趟：收图 + 排版，**不套尺寸**（手动改尺寸有专门的命令与菜单项） */
+/** 「排版选中内容」这一项：导入外部图片与排版，**不改图片尺寸**（手动改尺寸有专门的命令与菜单项） */
 const SELECTION_FIX_PLAN: RangeFixPlan = { transfer: true, typeset: true, size: null };
 
 /** 菜单只需要这个接口，不关心任务怎么实现（也让菜单能单独测） */
@@ -108,11 +108,11 @@ export interface TaskActions {	/** 转换外部绝对路径图片（逐篇，单
 	pasteAsChatLog(file: TFile, editor: Editor): Promise<void>;
 	/** 从 Bangumi 讨论页网址导入：抓网页、排版、插到当前光标（命令面板入口） */
 	importBangumiTopic(): Promise<void>;
-	/** 粘贴自动修复：收拾刚粘进来的那一段 `[start, 光标处)`（收图 / 排版 / 套尺寸各认开关） */
+	/** 粘贴自动修复：处理刚粘进来的这一段 `[start, 光标处)`（导入外部图片 / 排版 / 套用默认尺寸三项，各自受对应开关控制） */
 	fixPastedRange(file: TFile, editor: Editor, start: number): Promise<boolean>;
-	/** 粘贴进来的那一段里的图片按默认尺寸加上 `|宽x高`（只改这一段，不写盘） */
+	/** 粘贴进来的这一段里的图片按默认尺寸加上 `|宽x高`（只改这一段，不写盘） */
 	sizePastedRange(editor: Editor, start: number): Promise<boolean>;
-	/** 粘贴图片由我们接管：存图（一张一张、名字不撞、转成目标格式）+ 把文字与链接写进正文 */
+	/** 粘贴图片由本插件接管：存图（一张一张、名字不重复、转成目标格式）+ 把文字与链接写进正文 */
 	pasteImages(
 		file: TFile,
 		editor: Editor,
@@ -201,7 +201,7 @@ export class ImageTasks implements TaskActions {
 
 	/**
 	 * 「转换格式」这一步这一次要用的东西：目标格式 + 质量（转码用插件自带的编码器，
-	 * 见 `image/convert.ts`）。目标格式认不出来时返回 `null`，调用方按"这一步不做"处理。
+	 * 见 `image/convert.ts`）。目标格式识别不出来时返回 `null`，调用方按"这一步不做"处理。
 	 */
 	private readConversion(): ConversionReady | null {
 		const plan = resolveConvertPlan(this.getSettings());
@@ -403,7 +403,7 @@ export class ImageTasks implements TaskActions {
 	/**
 	 * 转换**当前笔记里引用的**图片（命令面板入口）：想先在一篇笔记上看看效果时用它。
 	 *
-	 * 只认笔记里 `![[…]]` 嵌入的图片（与重命名 / 整理图片位置同一套解析），
+	 * 只处理笔记里 `![[…]]` 嵌入的图片（与重命名 / 整理图片位置同一套解析），
 	 * 同名有歧义的一律跳过 —— 宁可少转一张，也不去改错文件。
 	 */
 	async convertNoteImages(file: TFile | null): Promise<void> {
@@ -438,7 +438,7 @@ export class ImageTasks implements TaskActions {
 	 *
 	 * 两件事都**只提示、什么都不做**（返回 `null`）：
 	 *
-	 * - 目标格式认不出来（手改坏了 data.json）：宁可这一次不转，也不猜一个格式去重写用户的图片；
+	 * - 目标格式识别不出来（手改坏了 data.json）：宁可这一次不转，也不猜一个格式去重写用户的图片；
 	 * - 目标格式是 pngquant、系统里又找不到它：转 PNG 全靠这个外部程序，找不到就先把话说清楚，
 	 *   而不是让几十张图一张一张"跳过"完再报个含糊的数字。
 	 */
@@ -593,7 +593,7 @@ export class ImageTasks implements TaskActions {
 			.filter((file): file is TFile => file instanceof TFile);
 		const megabytes = dropFiles.reduce((sum, file) => sum + file.stat.size, 0) / (1024 * 1024);
 
-		// 格式转换那一段的准备：开关关闭、目标格式读不出来、pngquant 找不到时整步跳过，
+		// 格式转换这一段的准备：开关关闭、目标格式读不出来、pngquant 找不到时整步跳过，
 		// 其余两步照常（整理图片不能因为一个设置或一个外部程序就什么都不做）。
 		// 待转清单要先排除马上会被合并掉的重复图片：它们在第 ② 步就移入回收站，
 		// 再读取只会得到一次失败，影响结果中的数字。
@@ -1022,7 +1022,7 @@ export class ImageTasks implements TaskActions {
 	 *
 	 * 两种结果：
 	 * - **纯图片**（选区里没别的文字）：写文件拖放列表（+ 单张时的位图），文件夹里能粘出文件；
-	 * - **图文混排**（选区里既有文字又有图片）：只写 HTML 与纯文本，QQ / 微信 里贴出来是
+	 * - **图文混排**（选区里既有文字又有图片）：只写 HTML 与纯文本，粘贴到 QQ / 微信 后是
 	 *   "文字 + 图片"。这时**不放位图**（有位图微信就不解析 HTML 了）、**也不放文件列表**
 	 *   （有文件列表 QQ 就只当图片上传，文字不会出现 —— 用户实测过）。拼法见 `rich-copy.ts`。
 	 *
@@ -1046,7 +1046,7 @@ export class ImageTasks implements TaskActions {
 		const rich = await buildRichContent(selection, images);
 
 		try {
-			// 纯图片且只有一张时顺带放一份位图，QQ / Word 这类只认图的程序也能直接贴
+			// 纯图片且只有一张时顺带放一份位图，QQ / Word 这类只支持图片的程序也能直接粘贴图片
 			const bitmapPath = rich === null && images.length === 1 ? images[0]?.path ?? null : null;
 			await copyImageFiles(images.map(image => image.path), bitmapPath, process.platform, rich);
 
@@ -1122,7 +1122,7 @@ export class ImageTasks implements TaskActions {
 	 * 用户要的是"一下就干净"，而不是分两次点两下。
 	 *
 	 * 两步**必须待在同一个批量壳里**：壳里有互斥锁，分两次调用第二次会被当成
-	 * "已有任务在执行"挡掉。先收图片再排版 —— 排版把聊天记录的图片挪到消息尾部，
+	 * "已有任务在执行"挡掉。先导入外部图片再排版 —— 排版把聊天记录的图片挪到消息尾部，
 	 * 收进来的 `![[…]]` 也一并按规矩排好。
 	 */
 	async quickFixChatLog(file: TFile | null): Promise<void> {
@@ -1277,7 +1277,7 @@ export class ImageTasks implements TaskActions {
 		try {
 			editor.replaceSelection(`${prefix}${text}\n`);
 		} catch (error) {
-			// 写不进就回滚刚下载的图片，不留孤儿附件
+			// 写不进就回滚刚下载的图片，不留下没有任何笔记引用的文件
 			await discardImportedFiles(this.app, createdImages);
 			throw error;
 		}
@@ -1383,17 +1383,17 @@ export class ImageTasks implements TaskActions {
 	}
 
 	/**
-	 * 粘贴自动修复：只收拾**刚粘进来的那一段** `[start, 光标处)`。
+	 * 粘贴自动修复：只处理本次粘贴的范围 `[start, 光标处)`。
 	 *
-	 * 那一段的范围是确定的（粘贴前的光标位置 → 粘贴后的光标位置），所以不需要猜
-	 * "哪几行是作者自己写的"，也不会碰到笔记的其它部分。
+	 * 粘贴范围由粘贴前的光标位置与粘贴后的光标位置确定，因此不需要判断
+	 * "哪几行是作者自己写的"，也不会改动笔记的其它部分。
 	 *
-	 * 这一趟做哪几件事**各认各的开关**（`pasteFixPlanFrom`，设置面板「图片 → 粘贴」那一组）：
-	 * **收图**（这一段里的 `file:///D:\…` 外部图片复制进仓库、换成内部链接 —— 与像不像聊天记录
-	 * 无关）、**排版**（像聊天记录就整段排，不像就只把整块缩进对齐到光标那一层）、
-	 * **套尺寸**（`|宽x高`）。三步合并在**同一次写回**里 —— 撤销一次三步一起回退。
+	 * 本次处理哪几项由各自的开关决定（`pasteFixPlanFrom`，设置面板「图片 → 粘贴」那一组）：
+	 * **导入外部图片**（粘贴范围里的 `file:///D:\…` 复制进仓库、换成内部链接，与像不像聊天记录
+	 * 无关）、**排版**（像聊天记录就整段排，不像就只把整块的缩进对齐到光标所在层）、
+	 * **套用默认尺寸**（`|宽x高`）。三项合并在同一次写回里，撤销一次三项一起回退。
 	 *
-	 * @returns 是否真的改了（调用方据此决定要不要提示）
+	 * @returns 内容是否有改动（调用方据此决定是否提示）
 	 */
 	async fixPastedRange(file: TFile, editor: Editor, start: number): Promise<boolean> {
 		const plan = pasteFixPlanFrom(this.getSettings());
@@ -1407,19 +1407,17 @@ export class ImageTasks implements TaskActions {
 	}
 
 	/**
-	 * 粘贴进来的那一段里的图片：按设置里的默认尺寸加上 `|宽x高`。
+	 * 粘贴范围内的图片：按设置里的默认尺寸加上 `|宽x高`。
 	 *
-	 * 范围与文本修复完全同一套（`[粘贴起点, 光标处)`），**只改这一段、不写盘**，
-	 * 撤销一次即可回退。别的插件的粘贴（Obsidian 自己存下的截图、别家插件插进来的图、
-	 * 粘贴文本里带的图片链接）都走它；**本插件自己接管的那条路**（`pasteImages`）不用它 ——
-	 * 那一条是我们自己写的，尺寸在 `fixPastedRange` / 这里立即就做掉了。
+	 * 范围与文本修复相同（`[粘贴起点, 光标处)`），只改这个范围、不写盘，撤销一次即可回退。
+	 * 处理其他插件的粘贴（Obsidian 自己存下的截图、其他插件插进来的图、粘贴文本里带的图片链接）；
+	 * 本插件接管的粘贴（`pasteImages`）在 `fixPastedRange` 里已套用尺寸，不经过这里。
 	 *
-	 * 为什么单独留一条路：**别人家的粘贴**可能分几次放进编辑器（一张一张存盘 / 转码，
-	 * 每存好一张才插一条链接），而文本修复那边一笔只做一次。粘贴过后的几秒里，
-	 * 这段范围每变一次就再看一眼（见 `ui/paste-watch.ts` 的观望表）；
-	 * 已经有尺寸的图片不会再动，所以重复执行是幂等的。
+	 * 粘贴可能分几次写入编辑器（逐张存盘 / 转码，每存好一张才插一条链接），
+	 * 所以由 `ui/paste-watch.ts` 的等待表在每次变化后重新调用；已有尺寸的图片不再改动，
+	 * 重复执行是幂等的。规则见 `bin/reference_docs/rule-registry.ts` 的 `image.paste-size`。
 	 *
-	 * @returns 是否真的改了
+	 * @returns 内容是否有改动
 	 */
 	async sizePastedRange(editor: Editor, start: number): Promise<boolean> {
 		const options = pastedImageSizeOptions(this.getSettings());
@@ -1431,12 +1429,12 @@ export class ImageTasks implements TaskActions {
 		const fromPos = editor.offsetToPos(start);
 		const toPos = editor.offsetToPos(end);
 		const text = editor.getRange(fromPos, toPos);
-		// 这一段里连图片链接都没有：省掉一次正则扫描（粘贴后每敲一个字都会走到这里）
+		// 粘贴范围里没有图片链接时跳过正则扫描（粘贴后每次输入都会调用这个方法）
 		if (!text.includes('![')) return false;
 
 		const result = applyImageSize(text, options);
 		if (result.changed === 0 || result.content === text) return false;
-		// 期间这一段被改过（用户又打字 / 别的插件插了东西）：拿旧偏移写回只会覆盖他刚打的字
+		// 期间粘贴范围被改动过（用户又输入 / 其他插件插入了内容）：用旧偏移写回会覆盖用户刚输入的文字
 		if (editor.getRange(fromPos, toPos) !== text) return false;
 
 		editor.replaceRange(result.content, fromPos, toPos);
@@ -1444,20 +1442,16 @@ export class ImageTasks implements TaskActions {
 	}
 
 	/**
-	 * 粘贴图片：**我们自己接管这次粘贴** —— 把剪贴板里的图片一张一张存进附件夹
-	 * （名字不撞、同时转成目标格式），再把剪贴板的文字与图片链接写进正文，最后修一遍那一段。
+	 * 粘贴图片：本插件接管这次粘贴，把剪贴板里的图片一张一张存进附件夹
+	 * （名字不重复、同时转成目标格式），再把剪贴板的文字与图片链接写进正文，最后处理一次粘贴范围。
 	 *
-	 * 为什么接管：编辑器里的图片粘贴以前交给 Image Converter 的自动粘贴，但它那边是
-	 * **并发**执行的（`handlePaste` 里 `files.map(async …)`）：一批图各算各的输出名，
-	 * 同一秒算出来的名字撞在一起，后写的那个直接 `File already exists` 丢图
-	 * （2026-09 用户实测"粘两张只剩第一张"）。它既没有开关、也不看 `defaultPrevented`，
-	 * 我们只能让它别再管（它的「Never process filenames」设为 `*`），由我们把这件事做对。
+	 * 接管的理由与重名丢图的处理见 `bin/reference_docs/rule-registry.ts` 的 `image.paste-images`。
 	 *
 	 * 写回用编辑器自己的接口（`replaceRange`），**不写盘**：撤销一次即可回退。
-	 * 收图 / 排版 / 套尺寸三件事与"别人家的粘贴"同一套开关（`pasteFixPlanFrom`），
-	 * 各认各的，合并在同一次写回里。
+	 * 导入外部图片 / 排版 / 套用默认尺寸三项与其他插件的粘贴共用同一套开关（`pasteFixPlanFrom`），
+	 * 三项各自按对应开关执行，合并在同一次写回里。
 	 *
-	 * @param from / @param to 粘贴前选区（或光标）的字符偏移：写回时替换掉这一段
+	 * @param from / @param to 粘贴前选区（或光标）的字符偏移：写回时替换掉粘贴范围
 	 * @returns 是否真的写了东西（一张图都没存下、也没有文字时为 `false`）
 	 */
 	async pasteImages(
@@ -1475,19 +1469,19 @@ export class ImageTasks implements TaskActions {
 		const fromPos = editor.offsetToPos(from);
 		const toPos = editor.offsetToPos(to);
 		editor.replaceRange(insertion, fromPos, toPos);
-		// 光标落在写进去的内容末尾 —— 后面的修复 / 套尺寸都按"这一段"取范围
+		// 光标位于写入内容的末尾 —— 后面的修复 / 套用默认尺寸都按"这一段"取范围
 		editor.setCursor(editor.offsetToPos(from + insertion.length));
 
-		// 收图 / 排版 / 套尺寸与"别人家的粘贴"同一条路、同一套开关（`pasteFixPlanFrom`）：
-		// 我们自己的插入同样是"第一行在光标那一列、其余行顶格"，也照样可能带着外链图片
+		// 导入外部图片 / 排版 / 套用默认尺寸，与其他插件的粘贴是同一套处理与开关（`pasteFixPlanFrom`）：
+		// 本插件写进去的同样是"第一行在光标那一列、其余行顶格"，也照样可能带着外链图片
 		await this.fixPastedRange(file, editor, from);
 		return true;
 	}
 
 	/**
-	 * 把剪贴板里的图片存进附件夹（**一张一张**，名字走本插件那套不撞名的规矩）。
+	 * 把剪贴板里的图片存进附件夹（一张一张保存，名字按 `image/naming.ts` 的规则保证不重名）。
 	 *
-	 * 单张失败（读不出来 / 写不进仓库）只打日志、跳过那一张，其余照旧 —— 与导入那条路一致。
+	 * 单张失败（读不出来 / 写不进仓库）时只记录日志并跳过该图，其余图片照常保存（与导入流程一致）。
 	 *
 	 * @returns 每张成功落盘的图片对应的 `![[名字]]` 链接
 	 */
@@ -1496,7 +1490,7 @@ export class ImageTasks implements TaskActions {
 		const plan = settings.convertImportedImages === false ? null : resolveConvertPlan(settings);
 		const folder = await getTargetAttachmentFolder(this.app, settings, file);
 		const reservedPaths = new Map<string, string>();
-		// 起手就把全库 basename 灌进去：粘贴的图不能与仓库里已有的图片撞名
+		// 开始处理前把全库 basename 写入预留表：粘贴的图片不能与仓库里已有的图片重名
 		const reservedBasenames = buildVaultBasenameMap(this.app);
 
 		const links: string[] = [];
@@ -1514,25 +1508,25 @@ export class ImageTasks implements TaskActions {
 	}
 
 	/**
-	 * 「排版选中内容」与粘贴自动修复共用的内核：把编辑器里 `[from, to)` 这一段排版。
+	 * 「排版选中内容」与粘贴自动修复共用的内核：排版编辑器里 `[from, to)` 这段文字。
 	 *
-	 * 两步与「快速修复聊天记录」一致：先把这段里 `file:///D:\…` 这类图片收进仓库，再排版。
-	 * 结果写回编辑器（不写盘）。
+	 * 两步与「快速修复聊天记录」一致：先把该范围里 `file:///D:\…` 这类图片导入仓库，再排版。
+	 * 排版结果写回编辑器（不写盘）。
 	 *
-	 * 另外做三件"只在这条路上说得清"的事（前两件在 `text/context-indent.ts`）：
+	 * 另外做三项只有这个地方才做得对的处理（前两项在 `text/context-indent.ts`）：
 	 *
 	 * - **跟随上下文缩进**：按起点那一行的续行前缀（光标处的空白 / `>` 链）给整段每一行加前缀，
 	 *   在列表项里粘贴不再"第一行缩进、其余顶格"；上下文自己对不上时整块顶格；
-	 * - **接缝不变**：排版结果首尾的换行数还原成这一段原来的样子，粘贴块与上下文之间不再多出空行；
-	 * - **写不进就回滚**：这一段在异步期间被改过（或编辑器拒绝写入）时，把**刚导入的文件**删掉 ——
-	 *   链接没写上、文件留在库里就是孤儿附件（见 `discardImportedFiles`）。
+	 * - **接缝不变**：排版结果首尾的换行数还原成该范围原来的样子，粘贴内容与上下文之间不再多出空行；
+	 * - **写不进就回滚**：该范围在异步期间被改动（或编辑器拒绝写入）时，删除刚导入的文件 ——
+	 *   链接没写上、文件留在仓库里，就是没有任何笔记引用的附件（见 `discardImportedFiles`）。
 	 *
-	 * 期间用户又改了这一段（或这段已被替换 / 删除）时**不动它**：拿旧的偏移去写回，
-	 * 只会把他刚打的字覆盖掉。
+	 * 期间用户又改动了该范围（或该范围已被替换 / 删除）时不写回：
+	 * 用旧的偏移写回会覆盖用户刚输入的文字。
 	 *
-	 * @param plan 这一趟做哪几件事（粘贴那条路按开关给，见 `pasteFixPlanFrom`；
-	 *   「排版选中内容」恒为"收图 + 排版、不套尺寸"）。
-	 *   三步合并在**同一次写回**里 —— 撤销一次一起回退。
+	 * @param plan 本次处理哪几项（粘贴自动修复按开关给出，见 `pasteFixPlanFrom`；
+	 *   「排版选中内容」固定为"导入外部图片与排版、不改图片尺寸"）。
+	 *   三项合并在同一次写回里，撤销一次一起回退。
 	 */
 	private async typesetEditorRange(
 		file: TFile,
@@ -1544,22 +1538,22 @@ export class ImageTasks implements TaskActions {
 	): Promise<RangeFixResult> {
 		if (to <= from) return { status: 'skipped', chatLog: false, imported: 0 };
 
-		// 缩进前缀按整篇算：这一段落在笔记的哪一层，只有全文知道
+		// 缩进前缀按整篇计算：粘贴内容位于笔记的哪一层，只有全文才能确定
 		const indent = resolveRangeIndent(editor.getValue(), from, to);
 
-		// 排版要从**起点那一行的行首**替换起（起点前那截缩进是这一段的层，排完由 `indent.prefix`
-		// 重新写上）；只收图 / 只套尺寸时不碰行首那截缩进，就老老实实从粘贴起点开始
+		// 排版要从起点那一行的行首开始替换（起点之前的缩进属于所在层，排版后由 `indent.prefix`
+		// 重新写入）；只导入图片 / 只套用默认尺寸时不改行首缩进，直接从粘贴起点开始
 		const replaceFrom = plan.typeset ? indent.from : from;
 		const fromPos = editor.offsetToPos(replaceFrom);
 		const toPos = editor.offsetToPos(to);
 		// 记住替换范围内的原文：异步期间它变了就不写回（免得覆盖用户刚输入的内容）
 		const text = editor.getRange(fromPos, toPos);
 
-		// 排版只作用在"这一段自己的文字"上：起点之前那截已有缩进另算
+		// 排版只作用在粘贴内容的文字上：起点之前的缩进单独处理
 		const pasted = editor.getRange(editor.offsetToPos(from), toPos);
 		if (!pasted.trim()) return { status: 'skipped', chatLog: false, imported: 0 };
 
-		// ① 收图（与像不像聊天记录无关）：这段里的外部路径图片 → 收进仓库并换成内部链接
+		// ① 导入外部图片（与像不像聊天记录无关）：把粘贴范围里的外部路径图片导入仓库并换成内部链接
 		let core = pasted;
 		let created: TFile[] = [];
 		if (plan.transfer) {
@@ -1569,47 +1563,47 @@ export class ImageTasks implements TaskActions {
 		}
 
 		// ② 去掉行首的 @ 提及（「去掉 @ 提及」开着才做）：单条消息没有「昵称 + 时间」头部，
-		//    认不出聊天记录，但 QQ / 微信 复制时带上的那枚回复标记仍然要去掉；行中的 @ 不动
+		//    识别不出聊天记录，但 QQ / 微信 复制时带上的那枚回复标记仍然要去掉；行中的 @ 不动
 		if (plan.typeset && this.getChatLogOptions().stripMentions) {
 			core = stripLeadingMentions(core, this.getChatLogOptions().mentionNames);
 		}
 
 		// ③ 排版（开了才做）：
-		//    像聊天记录 —— 先把这一段原本那一层缩进剥掉，让流水线看到"顶格的这一段"，
+		//    像聊天记录 —— 先去掉粘贴范围原有的那一层缩进，让流水线看到顶格的文本，
 		//    排完版再由 `placeBlockAt` 整块放到光标那一层（顺序反了会覆盖正文自己的缩进）；
-		//    不像 —— 一个字的正文都不改（也不执行流水线），只把整块的行首缩进对齐到光标那一层：
+		//    不像 —— 正文一个字都不改（也不执行流水线），只把整块的行首缩进对齐到光标那一层：
 		//    编辑器粘贴只把第一行放在光标那一列、其余行从第 0 列开始。
 		const chatLog = plan.typeset && (looksLikeChatLog(core) || looksLikeBangumiLog(core));
 		let typed = plan.typeset && chatLog ? dedentBy(core, indent.baseIndent) : core;
 		if (chatLog) {
-			// Ctrl+V 粘进来的这段走「提取为纯内容」（头部与消息间空行都关掉、图片保持原顺序），
-			// 「排版选中内容」与整篇排版用完整的聊天记录格式 —— 两种只用同一套选项，见 plainContentOptions
+			// Ctrl+V 粘贴的内容走「提取为纯内容」（头部与消息间空行都关掉、图片保持原顺序），
+			// 「排版选中内容」与整篇排版使用完整的聊天记录格式；两种入口共用同一套选项，见 plainContentOptions
 			const pipelineOptions = this.getTextPipelineOptions(
 				plainContent ? this.getPlainChatOptions() : undefined
 			);
 			typed = placeBlockAt(formatNoteText(typed, pipelineOptions), indent.prefix);
 		} else if (plan.typeset) {
-			// 缩进对齐要连**起点那一行的行首缩进**一起看（`shiftBlockTo` 剥的正是那一截，
-			// 剥掉再按光标那一层加上，重复执行才不会越缩越深）；正文用收图之后的那一份
+			// 缩进对齐要连起点那一行的行首缩进一起处理（`shiftBlockTo` 去掉的正是这一截缩进，
+			// 去掉后再按光标所在层加上，重复执行时缩进才不会逐次累加）；正文使用导入外部图片之后的文本
 			const lead = text.substring(0, Math.max(0, from - replaceFrom));
 			typed = shiftBlockTo(lead + core, indent.prefix);
 		}
 
-		// ④ 套尺寸：只动链接里的尺寸别名，与 ③ 的排版互不干扰（同一次写回，撤销一次一起回退）
+		// ④ 套用默认尺寸：只改链接里的尺寸别名，与 ③ 的排版互不干扰（同一次写回，撤销一次一起回退）
 		if (plan.size) typed = applyImageSize(typed, plan.size).content;
 
 		const result = keepEdgeNewlines(pasted, typed);
 		const unchanged: RangeFixResult = { status: 'unchanged', chatLog, imported: 0 };
 
 		if (result === text) {
-			// 什么都没写成：刚导入的文件一个都不能留（见 discardImportedFiles）
+			// 没有写入任何内容：刚导入的文件全部删除（见 discardImportedFiles）
 			await discardImportedFiles(this.app, created);
 			return unchanged;
 		}
 
-		// 异步期间这一段被改过（用户又打字 / 别的插件插了东西）：宁可不动，
-		// 也不能拿旧偏移去覆盖他刚打的字 —— 但刚导入的图片必须回收：
-		// 链接写不进去，它们就永远没人引用（2026-09 那 40 个孤儿附件就是这么攒出来的）。
+		// 异步期间该范围被改动（用户又输入 / 其他插件插入了内容）：放弃写回，
+		// 不能用旧偏移覆盖用户刚输入的文字。刚导入的图片必须回收：
+		// 链接没有写入时，这些文件不会再被任何笔记引用（2026-09 那 40 个文件就是这样留下的）。
 		if (editor.getRange(fromPos, toPos) !== text) {
 			await discardImportedFiles(this.app, created);
 			return { status: 'skipped', chatLog, imported: 0 };
@@ -1678,7 +1672,7 @@ export class ImageTasks implements TaskActions {
 			sortByTime: settings.chatSortByTime !== false,
 			// 删正文的功能，只有明确打开才生效
 			stripMentions: settings.chatStripMentions === true,
-			// 名单为空时按空白与标点判断昵称边界；填了名字只删名单里的
+			// 用户名列表补上自动判断不了的昵称；列表外的提及照旧按空白与标点删
 			mentionNames: parseMentionNames(settings.chatMentionNames),
 			// 老 data.json 里没有这个字段 —— 当成开（默认值），新粘贴的记录才看得出差别
 			mergeSameUser: settings.chatMergeSameUser !== false,
@@ -1777,7 +1771,7 @@ export class ImageTasks implements TaskActions {
  * 读剪贴板里的纯文本（右键「粘贴为聊天记录」用）。
  *
  * 浏览器 / Electron 的 `readText` 在窗口失焦、剪贴板里只有图片时会 reject，
- * 直接把异常抛出去只会变成一条没头没脑的报错 —— 统一返回空字符串，由调用方提示"没有可粘贴的文字"。
+ * 把异常直接抛出只会得到一条意义不明的错误提示 —— 统一返回空字符串，由调用方提示"没有可粘贴的文字"。
  */
 async function readClipboardText(): Promise<string> {
 	try {

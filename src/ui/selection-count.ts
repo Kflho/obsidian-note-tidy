@@ -3,7 +3,7 @@ import { countDistinctImageRefs } from '../image/scan';
 /**
  * 状态栏里的「选中内容有几张图片」。
  *
- * 与 `ui/progress.ts` 同一个套路：**只管一个元素的文本**，不认识 Obsidian API，
+ * 与 `ui/progress.ts` 同一个套路：**只管一个元素的文本**，不支持识 Obsidian API，
  * 所以文案与那一格都能脱离 Obsidian 单测（`test/selection-count.test.ts`）。
  * 编辑器那边的接线在 `ui/selection-status.ts`（CodeMirror 扩展），main.ts 把两者接起来。
  *

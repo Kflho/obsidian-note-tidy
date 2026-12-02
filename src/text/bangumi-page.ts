@@ -27,7 +27,7 @@ const BANGUMI_HOSTS = new Set([
 /**
  * 校验并规范化用户输入的网址。
  *
- * 接受省略协议的写法（`bgm.tv/group/topic/435751`）；只认小组 / 条目讨论页，
+ * 接受省略协议的写法（`bgm.tv/group/topic/435751`）；只处理小组 / 条目讨论页，
  * 其他页面返回 null（调用方给"暂不支持"的提示，别硬解析）。
  */
 export function parseBangumiUrl(input: string): BangumiPageRef | null {
@@ -166,7 +166,7 @@ export function htmlToMarkdown(html: string): string {
 		.trim();
 }
 
-/** 从页面里取标题（`<h1>` 里 `<br />` 之后那一段；没有就拿 h1 全文） */
+/** 从页面里取标题（`<h1>` 里 `<br />` 之后这一段；没有就拿 h1 全文） */
 function extractTitle(html: string): string {
 	const matched = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
 	if (!matched) return '';

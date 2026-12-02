@@ -10,8 +10,8 @@ import * as path from 'path';
  * ## 为什么要绕到系统命令去
  *
  * Electron / 网页的剪贴板 API 只能写"位图"（Windows 的 CF_DIB）：QQ、Word、微信
- * 这些只认图的程序贴得进去，资源管理器却不认 —— 粘贴出来什么都没有
- * （Image Toolkit 的复制图片就是这个毛病）。资源管理器认的是**文件拖放列表**
+ * 这些只支持图片的程序可以粘贴图片，资源管理器则不能粘贴图片，粘贴后没有任何内容
+ * （Image Toolkit 的复制图片就是这个问题）。资源管理器认的是**文件拖放列表**
  * （CF_HDROP），而 Electron 没有暴露这个格式（`clipboard.write` 只支持
  * text / html / image / rtf / bookmark），所以只能请系统自带的工具代劳：
  *
@@ -51,7 +51,7 @@ import * as path from 'path';
  *
  * 那是另一种诉求：QQ / 微信 里要贴出**图文混排**。这时写 HTML（CF_HTML）+ 纯文本，
  * 而且**一份位图都不放** —— 剪贴板里只要有位图，微信 / 企业微信 就直接走位图那条路，
- * 不再解析 HTML，贴出来只剩一张图。拼 HTML 的规矩见 `rich-copy.ts`；
+ * 不再解析 HTML，粘贴后只剩一张图。拼 HTML 的规矩见 `rich-copy.ts`；
  * 写剪贴板的方式换成 Win32 原生接口（.NET 会改字节、顺序也不受控，理由见脚本里的注释）。
  * 纯图片（选区里没文字）仍然走文件列表那条路，行为不变：文件夹里能粘出文件。
  *
@@ -149,7 +149,7 @@ export function encodePath(filePath: string): string {
  * @param paths 要放进剪贴板的文件（绝对路径），至少一个
  * @param bitmapPath 同时作为位图放进剪贴板的那张图；`null` 表示不放（多张时没法只放一张）
  * @param rich 图文混排那份；给了它就不放位图 —— 剪贴板里只要有 CF_BITMAP，
- *             微信 / 企业微信 就不再解析 HTML，贴出来只剩一张图
+ *             微信 / 企业微信 就不再解析 HTML，粘贴后只剩一张图
  */
 export function buildClipboardPayload(
 	paths: string[],
@@ -229,7 +229,7 @@ export function clipboardWorkerScript(): string {
 		'				if ([NoteTidyClip]::EmptyClipboard()) {',
 		'					# ① HTML：QQ / 微信 认了它才会贴出"文字 + 图片"，所以排在最前面',
 		"					Set-ClipboardBytes ([NoteTidyClip]::RegisterClipboardFormat('HTML Format')) ([Text.Encoding]::UTF8.GetBytes($html + [char]0))",
-		'					# ② 纯文本（CF_UNICODETEXT = 13）：记事本这类只认文本的程序也能贴',
+		'					# ② 纯文本（CF_UNICODETEXT = 13）：记事本这类只支持文本的程序也能粘贴文本',
 		'					Set-ClipboardBytes 13 ([Text.Encoding]::Unicode.GetBytes($text + [char]0))',
 		'					# 这里故意不放文件列表（CF_HDROP）：QQ / 微信 的粘贴处理是先看有没有文件，',
 		'					# 有文件就直接当图片上传，那段文字根本不会出现（2026-09 用户实测）。',
@@ -256,7 +256,7 @@ export function clipboardWorkerScript(): string {
 		'$data.SetFileDropList($files)',
 		'$bitmapPath = ConvertFrom-Base64Text $payload.bitmap',
 		"if ($bitmapPath -ne '') {",
-		'	# 再放一份位图：QQ / Word 这类只认图的程序也能直接贴（失败不影响文件那份）',
+		'	# 再放一份位图：QQ / Word 这类只支持图片的程序也能直接粘贴图片（失败不影响文件那份）',
 		'	try { $data.SetImage([System.Drawing.Image]::FromFile($bitmapPath)) } catch { }',
 		'}',
 		'# $true = 进程退出后剪贴板内容仍然有效（否则 powershell 一关就没了）；10/50 = 剪贴板被别的程序占着时重试',
@@ -271,7 +271,7 @@ function escapeAppleScript(filePath: string): string {
 
 /**
  * 生成 macOS 用的 AppleScript（纯函数）。
- * 多个文件写成列表，Finder 里粘贴出来就是多个文件。
+ * 多个文件写成列表，在 Finder 里粘贴后得到多个文件。
  */
 export function buildAppleScript(paths: string[]): string {
 	const files = paths.map(filePath => `(POSIX file "${escapeAppleScript(filePath)}")`);
@@ -316,7 +316,7 @@ function workerCommand(
  *
  * @param scriptPath 工作脚本落地路径（测试里可指定；默认系统临时目录下的固定名）
  * @param payloadPath 参数文件路径（同上）
- * @returns 不认识的平台 / 没有文件时返回 null，调用方据此给提示
+ * @returns 不支持识的平台 / 没有文件时返回 null，调用方据此给提示
  */
 export function clipboardCommandFor(
 	platform: string,

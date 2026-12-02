@@ -86,7 +86,7 @@ export function targetExtension(format: string): string | null {
 }
 
 /**
- * 设置里的「目标格式」+「转换质量」（+ pngquant 那两项）→ 转换计划；认不出来时 `null`
+ * 设置里的「目标格式」+「转换质量」（+ pngquant 那两项）→ 转换计划；识别不出来时 `null`
  * （= 这一步不做）。
  *
  * 手改过 data.json、老版本留下的 `preset` / `avif` 都在这里被挡下 —— 宁可什么都不转，
@@ -195,7 +195,7 @@ export function shouldConvertFile(name: string, plan: ConvertPlan | null): boole
  * 用途只有一个 —— 起名字**之前**先问一句（`transfer.ts` 的导入循环）：落盘的是
  * 目标格式那个文件，命名就得按最终扩展名来。按源扩展名生成会出这种事：同一秒里的
  * png 与 jpg 只差扩展名，两个名字各自"没被占"，可两张最终都叫 `xxx.webp`
- * （2026-09 用户报的"粘贴多张图只有第一张转了 webp"）。
+ * （2026-09 用户报告的"粘贴多张图只有第一张转了 webp"）。
  */
 export function plannedExtension(fileName: string, plan: ConvertPlan | null): string | null {
 	if (!plan || !shouldConvertFile(fileName, plan)) return null;
@@ -242,7 +242,7 @@ interface DecodedImage {
  * 把图片字节解码成能画进 canvas 的东西。
  *
  * 优先 `createImageBitmap`：它带 `imageOrientation: 'from-image'`，手机拍的 JPEG 不会躺倒。
- * 它解不了的（HEIC/TIFF 这类 Chromium 原生不认的）退回 `<img>` 试一次，再不行返回 `null`
+ * 它解不了的（HEIC/TIFF 这类 Chromium 原生不支持的）退回 `<img>` 试一次，再不行返回 `null`
  * —— 调用方按"没转成"处理，图片保持原格式，一个字都不会丢。
  */
 async function decodeImage(blob: Blob): Promise<DecodedImage | null> {
@@ -319,7 +319,7 @@ export const encodeWithCanvas: EncodeImage = async (request: EncodeRequest) => {
  * @param plan `null` = 不转换（调用方没开这一步）
  * @param encode 编码器（默认 canvas；测试里换成替身）
  * @param pngquant 目标格式是 `PNGQUANT` 时用的执行器（默认真执行 pngquant；测试里换成替身）
- * @returns 转换后的文件名 + 字节；没转（不接的格式 / 动图 / 已是目标格式 / 撞名 / 解不开）时 `null`
+ * @returns 转换后的文件名 + 字节；没转（不接的格式 / 动图 / 已是目标格式 / 重名 / 解不开）时 `null`
  */
 export async function convertImageBytes(
 	app: App,
@@ -335,7 +335,7 @@ export async function convertImageBytes(
 	if (!targetName) return null;
 
 	const targetPath = vaultPathFor(input.folder ?? '', targetName);
-	// 撞名就放弃：宁可按原格式留着，也不覆盖仓库里已有的文件。
+	// 重名就放弃：宁可按原格式留着，也不覆盖仓库里已有的文件。
 	// 例外：**要转的就是它自己**（pngquant 原地压 PNG，`a.png` → `a.png`）—— 那时目标路径
 	// 当然"已经存在"，正是我们要覆盖的那一份（`convertVaultImage` 会把 `selfPath` 传进来）
 	if (targetPath !== input.selfPath && app.vault.getAbstractFileByPath(targetPath)) return null;

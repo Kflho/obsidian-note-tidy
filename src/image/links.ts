@@ -128,7 +128,7 @@ export type LinkFormat = 'full' | 'filename';
 /**
  * 一篇笔记里**实际嵌入的图片文件**（去重；同名有歧义的一律跳过）。
  *
- * 只认 `![[…]]` 嵌入 —— 与重命名、整理图片位置那几条路走的是同一套解析
+ * 只处理 `![[…]]` 嵌入 —— 与重命名、整理图片位置那几条路走的是同一套解析
  * （`resolveImageLink`），所以"笔记里显示的是哪张图"跟这里拿到的就是同一张。
  */
 export async function collectLinkedImageFiles(

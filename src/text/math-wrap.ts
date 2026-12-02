@@ -30,8 +30,8 @@
  *    - 字母与数字之间不能紧贴（`A4` `x2` 是型号 / 编号，不是变量）；
  *    - 二元运算符**两侧都要留一格**（数学符号 1：「运算符号和状态符号前后都要加空格」）——
  *      `x = 0`、`x - 1`、`a, b ∈ F` ✓；`x=0`、`a+b+c`、`5/10mm`、`A-7`、`cd /d`、`x -1` ✗。
- *      紧贴的一律不认：那可能是作者故意写的编号（`A-7`）、连字符（`F-22`）、
- *      命令（`cd /d`），也可能是他在正文里省空格 —— 排版不猜，只认写成规范形态的算式；
+ *      紧贴的一律不支持：那可能是作者故意写的编号（`A-7`）、连字符（`F-22`）、
+ *      命令（`cd /d`），也可能是他在正文里省空格 —— 排版不猜，只处理写成规范形态的算式；
  *      正负号这类**修饰符号**（数学符号 3：前后没有空格）本来就不对称，不在此列：`x = -1` ✓；
  *    - 不能紧贴 `_ ^ \ . / :` 这类连接符（`Q_inv` `x^2` `a_ij` `main.ts` `C:\` 交给公式排版与命名约定）；
  *    - **必须紧挨中文或中文标点**（英文句子里的 `the value x is` 因此不会中招）；
@@ -351,8 +351,8 @@ function isPrefixOperator(atoms: Atom[], index: number): boolean {
  *
  * 数学符号 1：「加减乘除等于等运算符号和大于小于等状态符号前后都要加空格
  * （如果不是数学语境就不加，比如快捷键 `ctrl+c`）」—— 所以**留了空格才算数学语境**，
- * 紧贴的一律不认：`x=0`、`a+b+c`、`5/10mm`、`A-7`、`cd /d`、`x -1` 都可能是作者故意写的
- * 编号 / 连字符 / 命令 / 省略空格，排版不猜（只认写成规范形态的算式）。
+ * 紧贴的一律不支持：`x=0`、`a+b+c`、`5/10mm`、`A-7`、`cd /d`、`x -1` 都可能是作者故意写的
+ * 编号 / 连字符 / 命令 / 省略空格，排版不猜（只处理写成规范形态的算式）。
  */
 function hasTightOperator(atoms: Atom[], from: number, to: number): boolean {
 	for (let i = from; i < to; i++) {
@@ -494,7 +494,7 @@ function isProperNoun(atoms: Atom[], from: number, to: number): boolean {
  *
  * 先把 `\sin` 这类命令名、`\text{…}` 这类"参数当文字排"的内容剔掉，
  * 剩下的字母按单个收 —— `At` 是 A 与 t 的乘积，拆开；`\sin` 被剔掉，
- * 不会把 s / i / n 学成变量。希腊字母不用收：正文里的 `λ` 本身就认得出。
+ * 不会把 s / i / n 学成变量。希腊字母不用收：正文里的 `λ` 本身就识别得出。
  */
 function collectFormulaLetters(body: string, into: Set<string>): void {
 	const text = body.replace(TEXT_COMMAND_RE, ' ').replace(LATEX_COMMAND_RE, ' ');
@@ -531,7 +531,7 @@ function inlineMathBodies(line: string): string[] {
 /**
  * 整篇笔记里"已经写好的公式"的正文：行内 `$…$`、同一行的 `$$…$$`、跨行的 `$$…$$` 区块。
  *
- * 区块判定直接复用 mathRanges（调用方已经算好传进来）：它给的是"这一行能排版的那一段"，
+ * 区块判定直接复用 mathRanges（调用方已经算好传进来）：它给的是"这一行能排版的这一段"，
  * 取补集正好是公式 —— 区块内部整行是公式，起始行 `$$` 之后、收尾行 `$$` 之前是公式，
  * 普通行的公式只在行内。代码块、frontmatter、行内代码里的 `$` 不算。
  */
@@ -566,7 +566,7 @@ function formulaBodies(
  * 找出这一行里该包成 `$…$` 的算式段。
  *
  * @param blocked 为了识别标题标记而**临时补过空格**的位置（见 formatLine，`prepared` 里的下标）：
- *   算式段正好落在这些位置上就是标题内容（`附录A矩阵` 里的 `A`、`第一章矩阵` 里的 `矩阵`）
+ *   算式段正好占据这些位置时就是标题内容（`附录A矩阵` 里的 `A`、`第一章矩阵` 里的 `矩阵`）
  *   —— 那是标题标记的一部分或标题内容，不是公式里的字母，跳过。
  */
 function mathStretches(atoms: Atom[], known: Set<string>, blocked: Set<number>): Array<[number, number]> {
@@ -625,7 +625,7 @@ function renderStretch(source: string): string {
  *
  * 那一格本来归空格排版的"文字格式 / 中文 1"管（见 chapter-title.ts），可它排在智能公式
  * **后面**：这里一旦把 `附录A矩阵` 里的 `A` 当成变量包成 `附录 $A$ 矩阵`，
- * 标记与内容就不再相连，空格规则也就认不出这是标题了。
+ * 标记与内容就不再相连，空格规则也就识别不出这是标题了。
  *
  * 补的这一格**只用来识别、不写进结果**（见 formatLine 的位置映射）：标记后面因此不再
  * 紧挨中文，序号（`A`）与标题内容开头的单字母都不会被当成变量。不写进结果是有意的 ——
@@ -648,7 +648,7 @@ function withChapterGap(line: string, at: number): string {
 
 /**
  * `prepared` 里的下标映射回 `line`：补进去的那一格在原文里不存在，映射时直接跳过去，
- * 落在它身上的位置（如果有）就并到前一个字符的末尾。
+ * 与这些位置重叠的映射（如果有）并到前一个字符的末尾。
  */
 function mapperFor(gaps: number[]): (index: number) => number {
 	return (index: number): number => {

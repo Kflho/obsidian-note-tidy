@@ -33,7 +33,7 @@ export interface ChatLogOptions {
 	 *   而它们本来就由头部或缩进分开）；
 	 * - 开：相邻消息之间恰好留一行（源文里空了几行也只留一行）。
 	 *
-	 * 中间夹着作者自己的正文时不算"相邻消息"，那一段空白原样保留。
+	 * 中间夹着作者自己的正文时不算"相邻消息"，这一段空白原样保留。
 	 */
 	blankLineBetweenMessages: boolean;
 	/** 相邻消息的时间戳与粘贴顺序不一致时，是否按时间先后输出（见 sortAdjacentMessages） */
@@ -41,8 +41,8 @@ export interface ChatLogOptions {
 	/** 是否去掉正文里的 `@昵称` 提及（见 stripMentions） */
 	stripMentions: boolean;
 	/**
-	 * 提及名单（一行一个用户名，见 `parseMentionNames`）。
-	 * 填了名字时只删这些名字的提及，昵称里带空格也认；留空则按空白与标点判断昵称边界。
+	 * 用户名列表（一行一个，见 `parseMentionNames`）：补上通用取法认不全的昵称，
+	 * 名字中间带空格时靠它整段删掉。列表只是补充，没填的名字照样按空白与标点删。
 	 */
 	mentionNames: string[];
 	/**
@@ -98,33 +98,37 @@ export function plainContentOptions(base: ChatLogOptions): ChatLogOptions {
 /**
  * 正文里的 @ 提及：`@昵称`（QQ / 微信 复制出来的回复标记）。
  *
- * 昵称边界的取法有两种，由「提及名单」决定：
+ * 昵称的取法分两层，两层都会执行：
  *
- * - **有名单**：`@` 后面必须是名单里的名字（长的先匹配），名字后面接空白、标点或行尾。
- *   昵称里带空格（`@徐晃 何许人也`）时只有这一种能整个删掉；名单外的 `@` 一律不动，
- *   普通正文里写着 `@某人` 也不会被误删；
- * - **没有名单**：昵称取"连续的非空白字符"，遇到空白、标点、引号、括号就停。
- *   这样 `「@张三」你好` 只删提及，后面的正文不会被算作昵称的一部分。
+ * - **用户名列表**（设置面板「用户名列表」，`chatMentionNames`）里的名字先匹配，长的在前，
+ *   名字后面接空白、标点或行尾。名字中间带空格（`@徐晃 何许人也`）时只有这一层能整个删掉；
+ * - **通用取法**：昵称取"连续的非空白字符"，遇到空白、标点、引号、括号就停。
+ *   没进列表的提及按这一层删。这样 `「@张三」你好` 只删提及，后面的正文不会被算作昵称的一部分。
  *
- * 两种取法共同的规矩：
+ * 因此用户名列表只补自动判断不了的昵称，列表外的提及同样会删掉。
+ *
+ * 两层共同的规则：
  *
  * - 半角 `@` 与全角 `＠` 都认；前面不能是词字符（`foo@bar.com` 里的 `@bar.com` 不算）；
  * - 提及外面套着 `「」` `『』` `"` 的，连外壳一起删；
  * - 提及后面的空白一并覆盖，前面那格留着当分隔（`你好 @张三 再见` → `你好 再见`）。
  */
 
-/** 名单为空时的昵称取法：连续的、不是空白与标点引号的字符 */
-const MENTION_BODY = String.raw`(?:「|『|")?[@＠][^\s@＠「」『』，。！？；：、,.!?;:"'（）()]+(?:」|』|")?[ \t\u00A0\u2005\u3000\u200B]*`;
+/** 通用取法的昵称：连续的、不是空白与标点引号的字符 */
+const MENTION_NAME_TEXT = String.raw`[^\s@＠「」『』，。！？；：、,.!?;:"'（）()]+`;
 
-/** 正则里要转义的字符（名单里的名字可能有 `.` `(` 之类） */
+/** 列表里的名字后面必须出现的边界：空白、标点、引号、括号或行尾 */
+const MENTION_NAME_END = String.raw`[\s「」『』，。！？；：、,.!?;:"'（）()]`;
+
+/** 正则里要转义的字符（列表里的名字可能有 `.` `(` 之类） */
 function escapeRegExp(text: string): string {
 	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**
- * 解析「提及名单」：一行一个，也认逗号、顿号分隔；开头的 `@` 去掉，重复的名字合并。
+ * 解析「用户名列表」：一行一个，也认逗号、顿号分隔；开头的 `@` 去掉，重复的名字合并。
  *
- * 长的名字排前面，避免短名把长名截胡（名单里有"张三"和"张三丰"时，`@张三丰` 按后者删）。
+ * 长的名字排前面，避免短名把长名截胡（列表里有"张三"和"张三丰"时，`@张三丰` 按后者删）。
  */
 export function parseMentionNames(raw: string | undefined | null): string[] {
 	if (!raw) return [];
@@ -135,11 +139,16 @@ export function parseMentionNames(raw: string | undefined | null): string[] {
 	return [...new Set(names)].sort((a, b) => b.length - a.length);
 }
 
-/** 一枚提及的写法：有名单按名单取名字，没名单按空白与标点取 */
+/**
+ * 一枚提及的写法：用户名列表里的名字先匹配，其余名字按通用取法匹配。
+ *
+ * 名字后面要跟边界，是为了不让列表里的短名截断更长的昵称：列表里只有"张三"时，
+ * `@张三丰` 不按列表匹配，交给通用取法整段删掉，不会留下"丰"。
+ */
 function mentionBody(names: string[]): string {
-	if (names.length === 0) return MENTION_BODY;
-	const alternation = names.map(escapeRegExp).join('|');
-	return String.raw`(?:「|『|")?[@＠](?:${alternation})(?=[\s「」『』，。！？；：、,.!?;:"'（）()]|$)(?:」|』|")?[ \t\u00A0\u2005\u3000\u200B]*`;
+	const named = names.map(name => `${escapeRegExp(name)}(?=${MENTION_NAME_END}|$)`);
+	const alternatives = [...named, MENTION_NAME_TEXT].join('|');
+	return String.raw`(?:「|『|")?[@＠](?:${alternatives})(?:」|』|")?[ \t\u00A0\u2005\u3000\u200B]*`;
 }
 
 /**
@@ -149,7 +158,7 @@ function mentionBody(names: string[]): string {
  * 否则会留下只剩缩进的空行。原本就是空行的行保持原样（那是作者写的段落间隔）。
  *
  * @param text 消息正文（可多行）
- * @param names 提及名单；为空时按空白与标点判断昵称边界
+ * @param names 用户名列表；列表外的提及按空白与标点判断昵称边界
  * @returns 去过提及的正文；没有提及或不需要改动时原样返回
  */
 export function stripMentions(text: string, names: string[] = []): string {
@@ -169,14 +178,14 @@ export function stripMentions(text: string, names: string[] = []): string {
 }
 
 /**
- * 去掉**行首**的 `@昵称`（粘贴单条消息时没有头部行，排版流水线认不出聊天记录）。
+ * 去掉**行首**的 `@昵称`（粘贴单条消息时没有头部行，排版流水线识别不出聊天记录）。
  *
  * QQ 只复制一条消息时没有「昵称 + 时间」那一行，`looksLikeChatLog` 判不出来，整段按普通文字处理。
  * 开着「去掉 @ 提及」时，行首那枚回复标记仍然要去掉；行中、行尾的 `@` 不动，那是正文里的用法。
  *
  * 整行只有提及的（`@张三` 单独一行）整行去掉；原本的空行原样保留。
  *
- * @param names 提及名单；为空时按空白与标点判断昵称边界
+ * @param names 用户名列表；列表外的提及按空白与标点判断昵称边界
  * @returns 去过行首提及的文字；没有改动时原样返回
  */
 export function stripLeadingMentions(text: string, names: string[] = []): string {
@@ -279,7 +288,7 @@ function buildHeaderLine(
  *
  * 用途：用户名正则是"时间戳前最后一个非空白 token"，当正文以 Markdown 图片
  * `![说明](D:\pic\a.png)` 结尾时，它会抓取 `a.png)` 这种图片路径片段当成用户名，
- * 导致图片链接被切断。落在图片区间内的候选一律不算用户名。
+ * 导致图片链接被切断。位于图片区间内的候选一律不算用户名。
  */
 function collectImageRanges(rawContent: string): Array<[number, number]> {
 	const ranges: Array<[number, number]> = [];
@@ -379,7 +388,7 @@ function isDecisiveHeader(text: string, anchor: TimeAnchor): boolean {
  * - **一条就够**（`isDecisiveHeader`）：带日期的头部（`张三 2024/1/5 14:30:25`、
  *   本插件写出的 `2024/01/05 14:30:25`），或者时间戳独占行尾、下面还有正文的时分秒头部。
  *   2026-09 用户要的"单条消息也算聊天记录"—— 复制一条 QQ 消息（"两张图 + 一段话"）
- *   就只有一条头部，只认两条等于永远不认；
+ *   就只有一条头部，只处理两条等于永远不支持；
  * - **两条才算**（其余形状）：`张三: 14:30:25 你好 李四: 14:30:30 在的` 这种同一行的
  *   多条消息，头部后面紧跟着正文，单独一条与正文里提一句时间（`会议 14:30:25 开始`）
  *   分不开 —— 那就还是老规矩，两条才动手。
@@ -512,7 +521,7 @@ interface OutputBlock {
 /**
  * 消息的时间排序键：`年月日时分秒`（或只有日期时的 `时分秒`）拼成一个大整数，直接比大小。
  *
- * 只认**同一形状**的时间戳：整段消息都写了日期（`09-27 19:41:38`，年份按当前年补）
+ * 只处理**同一形状**的时间戳：整段消息都写了日期（`09-27 19:41:38`，年份按当前年补）
  * 或者整段都只有时分秒，才比得出先后；一段里混着两种形状就不排 ——
  * 缺日期的那种跨天无从判断，猜错了就是把作者的消息搬乱。
  *
@@ -549,7 +558,7 @@ function messageSortKey(dateVal: string, normalizedTime: string, withDate: boole
  * ## 为什么需要这一步
  *
  * 粘贴顺序不一定等于聊天窗口里的先后：QQ / 微信 一次选多条复制时，
- * 后一条（常常是图片）可能先落地、前一条（文字）落在它下面 ——
+ * 后一条（常常是图片）可能先落地、前一条（文字）位于它下面 ——
  * 用户看到的就是"图片执行到上一条文字的上方"，而时间戳明明写着文字在前。
  * 排版时手里正好有每条消息的时间戳，同时把顺序摆正是这里的职责。
  *
@@ -713,7 +722,7 @@ export function formatChatLog(
 
 	const anchors = findTimeAnchors(rawContent);
 
-	// 没有时间戳锚点 = 认不出这是聊天记录（头部信息可能已被隐藏或删掉）：原样返回。
+	// 没有时间戳锚点 = 识别不出这是聊天记录（头部信息可能已被隐藏或删掉）：原样返回。
 	// 只有确定是聊天记录时才动手排版 —— 不猜格式，猜错会把用户原文改坏，而且不可逆。
 	if (anchors.length === 0) return rawContent;
 
@@ -725,7 +734,7 @@ export function formatChatLog(
 		detectUsernameLessHeader ? findUsernameLessHeaderLine(rawContent, a.start, a.end) : -1
 	);
 
-	// 图片链接区间：候选用户名若落在其中，说明是图片路径片段
+	// 图片链接区间：候选用户名若位于其中，说明是图片路径片段
 	const imageRanges = collectImageRanges(rawContent);
 
 	// 归一化图片顺序选项，兼容 data.json 中被手工改成非法值的情况
@@ -799,7 +808,7 @@ export function formatChatLog(
 			fragmentEnd = headerLineStart;
 		} else if (userMatch && userMatch[1]) {
 			const candidateStart = lastProcessedIndex + (userMatch.index ?? 0);
-			// 落在图片链接内部的候选是图片路径片段，不能当作用户名（否则图片链接会被切断）
+			// 位于图片链接内部的候选属于图片路径片段，不能当作用户名（否则图片链接会被切断）
 			if (!overlapsImageToken(imageRanges, candidateStart, candidateStart + userMatch[1].length)) {
 				userName = userMatch[1].trim();
 				// 头部行自己的缩进不留进正文，否则两条消息之间会多出一行纯空白
@@ -893,7 +902,7 @@ export function formatChatLog(
 				const nextUserMatch = midText.match(USER_BEFORE_ANCHOR_RE);
 				let candidateOffset = nextUserMatch ? (nextUserMatch.index ?? midText.length) : midText.length;
 
-				// 候选落在图片链接内部时不能作为正文终点，否则图片链接会被切断
+				// 候选位于图片链接内部时不能作为正文终点，否则图片链接会被切断
 				if (nextUserMatch && nextUserMatch[1] &&
 					overlapsImageToken(
 						imageRanges,
@@ -919,7 +928,7 @@ export function formatChatLog(
 			//
 			// 这里原先是"只取到第一个换行"，续行以顶格的原文留在消息外面。可末条消息的正文本来就
 			// 常常不止一行（"两张图一行 + 一段话"、"多行正文"都是这个形状），于是第二行起
-			// **不带缩进**地留在消息外面 —— 2026-09 用户报的"最后一句话没有正确缩进"。
+			// **不带缩进**地留在消息外面 —— 2026-09 用户报告的"最后一句话没有正确缩进"。
 			// 当时那么写是为了"防止跳过同行的文字"（时间戳后面直接跟正文时不要整条丢掉），
 			// 现在取到文末同样满足这一点，而且与 `bodyClean` 的 `trim()` 配合得当。
 			const potentialContent = rawContent.substring(searchStart);
@@ -970,7 +979,7 @@ export function formatChatLog(
 	}
 
 	// 相邻消息按时间先后重排：粘贴顺序有时与聊天窗口里的先后不一致，
-	// 后一条（常常是图片）先落地、前一条（文字）落在下面 —— 见 sortAdjacentMessages
+	// 后一条（常常是图片）先落地、前一条（文字）位于下面 —— 见 sortAdjacentMessages
 	const sorted = options.sortByTime === false ? blocks : sortAdjacentMessages(blocks);
 
 	// 同一个人连发的相邻消息合并成一条（只留第一条的头部）—— 见 mergeSameUserMessages
@@ -984,7 +993,7 @@ export function formatChatLog(
 	//   它们本来就由头部或缩进分开，用户要的是"消息紧挨着"；
 	// - 开：相邻消息之间恰好留一行（源文里空了几行也只留一行）。
 	//
-	// 中间夹着作者正文时不算"相邻消息"，那一段空白原样保留；两条消息里只要有一条
+	// 中间夹着作者正文时不算"相邻消息"，这一段空白原样保留；两条消息里只要有一条
 	// 没有正文（只有头部行）也不补 —— 没有正文就没有"分隔两段正文"这回事。
 	let result = '';
 	/** 上一条输出的是消息 */

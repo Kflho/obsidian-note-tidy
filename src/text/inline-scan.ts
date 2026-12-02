@@ -12,7 +12,7 @@ import { inlineCodeRanges } from './line-scan';
 /**
  * 空白字符：半角空格、Tab，以及从 Word / PDF 粘进来时常见的 **NBSP（U+00A0）**。
  *
- * NBSP 看起来和空格一模一样，但规则只认 0x20 的话就完全看不见它 ——
+ * NBSP 看起来和空格一模一样，但规则只处理 0x20 的话就完全看不见它 ——
  * `设\u00A0$A$`、`矩阵\u00A0A\u00A0中` 这类行会一直是"看着排好了、其实一个字没动"。
  */
 export function isSpaceChar(char: string): boolean {
@@ -25,10 +25,10 @@ export function isSpaceChar(char: string): boolean {
  * 为什么链接要单独成组保护 —— 一次真实事故：
  *
  * 磁力链接 `magnet:?xt=urn:btih:…&dn=…&xl=…` 里没有 `//`，
- * 而原来的裸 URL 规则只认 `http(s)://` `file://` `obsidian://` 三种写法，
+ * 而原来的裸 URL 规则只处理 `http(s)://` `file://` `obsidian://` 三种写法，
  * 于是整条链接被当成正文排版：`:` 后补一格（`magnet:? xt=urn: btih:`）、
  * `&` 两边各补一格、百分号里的 `10bit` 被"数字 ↔ 单位"拆成 `10 bit` ——
- * 复制出来就是一条废链接。同一条毛病的还有：
+ * 复制出来就是一条废链接。同一条问题的还有：
  *
  * - `ed2k://|file|…|`：scheme 不在白名单里，`abc.mkv` 被拆成 `abc. mkv`；
  * - `data:image/png;base64,…`、`mailto:a@b.com`、`tel:+86…`：没有 `//`；
@@ -59,7 +59,7 @@ const SLASH_SCHEME_RE = new RegExp(String.raw`[A-Za-z][A-Za-z0-9+.\-]*://${URI_T
  * 不带 `//` 的 `scheme:…`：`magnet:`、`data:`、`mailto:`、`tel:`、`bitcoin:`…
  *
  * 这种写法跟"某个英文词 + 冒号"长得一模一样（`Note:this`），所以要求冒号后面
- * **紧贴着的那一段里得有 URI 记号**（`?` `=` `&` `%` `#` `@` `/` `+` `;`）才认：
+ * **紧贴着的这一段里得有 URI 记号**（`?` `=` `&` `%` `#` `@` `/` `+` `;`）才认：
  * `magnet:?xt=…`（`?`）、`data:text/plain;base64,…`（`/`）、`mailto:a@b.com`（`@`）、
  * `tel:+86…`（`+`）都算；`Note:this`、`word:word` 不算。
  */
@@ -218,7 +218,7 @@ export function mathRanges(lines: string[], protectedLines: boolean[]): Array<[n
 			open = -1;
 			continue;
 		}
-		// 收尾又在同一行开启新块：中间那段落在两个公式之间，保守起见整行不排
+		// 收尾又在同一行开启新块：中间那段位于两个公式之间，保守起见整行不排
 		ranges[i] = null;
 		open = i;
 	}

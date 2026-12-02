@@ -323,7 +323,7 @@ const FULL_WIDTH_RE = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf9
 /**
  * 公式里直接写的中文包成 `\text{…}`。
  *
- * 文档里的公式就是这么写的（`\text{i 为奇数}`），而 `Λ或等价地A` 这种裸写会让中文落在数学模式里，
+ * 文档里的公式就是这么写的（`\text{i 为奇数}`），而 `Λ或等价地A` 这种裸写会让中文进入数学模式，
  * 字形与间距都跟正文不一致，也不算"公式和符号都用 latex 语法打"（代码格式 4）。
  * 已经写在 `\text{…}` / `\operatorname{…}` 里的中文不会被再包一层（它们是 verbatim token）。
  */
@@ -338,7 +338,7 @@ function wrapMathText(tokens: Token[]): Token[] {
 	};
 
 	for (const token of tokens) {
-		// 只认"光秃秃的字符"：命令（`\alpha`）与文本参数都已经有自己的写法
+		// 只处理"光秃秃的字符"：命令（`\alpha`）与文本参数都已经有自己的写法
 		if (token.kind === 'word' && token.command === undefined && FULL_WIDTH_RE.test(token.text)) {
 			run += token.text;
 			continue;
@@ -638,7 +638,7 @@ function formatInlineMath(content: string): string {
 			}
 
 			// 行内公式的识别交给共用实现（inline-scan.readInlineMath）："`$` 内侧紧贴内容
-			// 才算公式"是 Obsidian 认不认得出公式的前提，空格排版与智能公式用的是同一份判定。
+			// 才算公式"是 Obsidian 认不识别得出公式的前提，空格排版与智能公式用的是同一份判定。
 			// 调用点已经排除了 `$$`（显示公式定界符走上面那条路），所以 math 一定是 `$…$`
 			const math = readInlineMath(line, at, inCode);
 			if (!math) {

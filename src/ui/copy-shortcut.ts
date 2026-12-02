@@ -10,7 +10,7 @@ import { editorImagePicks, markdownViewFor } from './image-menu';
  * ## 为什么接管按键而不是监听 `copy` 事件
  *
  * `copy` 事件分不出"这次是快捷键还是右键菜单点的复制"，接管了会把菜单里的"复制"也一起改掉。
- * 用户要的是"接管 Ctrl+C"，所以这里只认按键：命中才 `preventDefault`，
+ * 用户要的是"接管 Ctrl+C"，所以这里只处理按键：命中才 `preventDefault`，
  * 别的时候一个字节都不碰（在别处按 Ctrl+C 复制普通文字完全不受影响）。
  *
  * ## 只在编辑器里动手
@@ -20,7 +20,7 @@ import { editorImagePicks, markdownViewFor } from './image-menu';
  *
  * 取图规则与命令面板 / 右键菜单**共用同一份** `editorImagePicks`：选区里有图片就取选区里的，
  * 没有选区（光标停在图片链接上）就取光标处那一条。
- * 选区里除了图片还有文字时，文字也一起进剪贴板（QQ / 微信 里贴出来是图文混排，见 `rich-copy.ts`）——
+ * 选区里除了图片还有文字时，文字也一起进剪贴板（粘贴到 QQ / 微信 后是图文混排，见 `rich-copy.ts`）——
  * 这本来也正是用户按 Ctrl+C 想要的：选了什么就复制什么。
  */
 

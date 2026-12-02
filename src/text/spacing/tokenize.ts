@@ -119,7 +119,7 @@ export interface Piece {
 	title?: boolean;
 	/** 属于"含字母的连写"（GPT4 / 3D / 100kg）：按英文单词处理，不按纯数字的贴紧规则 */
 	inWord?: boolean;
-	/** 落在以英文为主的句子里：全角标点两侧的空格是英文词距，不能当"中文与标点之间"删掉 */
+	/** 该位置在以英文为主的句子里：全角标点两侧的空格是英文词距，不能当"中文与标点之间"删掉 */
 	en?: boolean;
 	/** 这个 piece 是一个"符号"（symbols.ts 的符号表）：它对自己的左右各有要求 */
 	rule?: SymbolRule;
@@ -224,7 +224,7 @@ function isSymbolPiece(piece: Piece): boolean {
  *
  * 笔记里到处是**在讲符号本身**的写法：`1. , /. /! /? /:：后面有空格`（罗列标点）、
  * `|：单独一个 | 左右要加空格`、`如, ：`（符号：解释）。这些标点是"被提到的符号"，
- * 换成全角就把要讲的东西抹掉了。原来只认紧贴 `/` 的标点（nearSlash），
+ * 换成全角就把要讲的东西抹掉了。原来只处理紧贴 `/` 的标点（nearSlash），
  * 现在按整个符号表认：`/`、`|`、`：`、`→`、`&`、`^`、`=`… 都算。
  */
 function nearSymbol(pieces: Piece[], index: number): boolean {
@@ -357,7 +357,7 @@ function emphasisMarker(text: string): string | null {
  * 于是"公式与文字之间空一格"落空（`**可逆矩阵**$P$` 一动不动），
  * 反过来 `$P$**粗体**` 也一样。
  *
- * 开标记并给后面那段内容、闭标记并给前面那段内容 —— 空格只会落在标记**外面**，
+ * 开标记并给后面那段内容、闭标记并给前面那段内容 —— 空格只会加在标记**外侧**，
  * 不会插进 `**` 与文字之间（`** English**` 会让粗体标记失效，渲染成两个星号）。
  * 配不上对的标记（`a*b`、`2*3` 里的 `*`）原样留着，不参与规则。
  */
@@ -580,7 +580,7 @@ export function tokenizeLine(line: string, options: SpacingOptions): Piece[] {
 
 	markAlphanumericWords(pieces);
 	markTitlePieces(pieces);
-	// 符号的成串扫描要排在换全角前面：`如, ：` 里的 `,` 得先被认成符号，才不会被换成 `，`
+	// 符号的成串扫描要排在换全角前面：`如, ：` 里的 `,` 得先被判断成符号，才不会被换成 `，`
 	markSymbolPieces(pieces);
 	// 「半角标点前不留空格、后空一格」关掉时，` , . ! ? :` 退出符号表（其余符号照旧）
 	if (!options.halfPunct) {
@@ -611,7 +611,7 @@ export function tokenizeLine(line: string, options: SpacingOptions): Piece[] {
  *
  * 不并的话序号会按"中文 ↔ 英文 / 数字"拿到空格（`附录A矩阵` → `附录 A 矩阵`），
  * 而标题标记是"一个整体"（文字格式 / 中文 1 的 `附录1` 就是一例）——
- * 那一格该落在**标记与标题内容之间**，不是标记内部。序号与"附录"之间本来就空开的
+ * 那一格应加在**标记与标题内容之间**，不是标记内部。序号与"附录"之间本来就空开的
  * （`附录 A 矩阵`）也收掉：合并后 decision 只看见一个 piece，等于把那一格删了。
  *
  * 只在序号后面紧跟着内容时才并（`附录A`、`附录 A` 单独出现时保持原样）。

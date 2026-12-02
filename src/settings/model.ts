@@ -46,7 +46,7 @@ export interface ImageTransferSettings {
 	 * 「整理图片」时是否同时把还不是目标格式的图片转换成目标格式
 	 * （目标格式看 `vaultConvertFormat`，与那两条转换命令同一个开关）。
 	 *
-	 * 整理图片本来就是"把仓库里的图片收拾干净"，统一格式是这份收拾的一部分。
+	 * 整理图片本来就是让仓库里的图片保持一致，统一格式是其中一项。
 	 */
 	tidyConvertFormat: boolean;
 	/**
@@ -66,20 +66,18 @@ export interface ImageTransferSettings {
 	/**
 	 * 粘贴进来的图片自动套用上面的默认宽度 / 高度（与「快速设置图片大小」同一套参数）。
 	 *
-	 * 只管**刚粘进来的那一段**：本插件自己接管的粘贴、别的插件存下的截图、
-	 * 粘贴文本里带的图片链接都算；宽度留空（= 移除尺寸模式）或尺寸填错时整步不动
+	 * 只处理粘贴范围：本插件接管的粘贴、其他插件存下的截图、
+	 * 粘贴文本里带的图片链接都算。宽度留空（即移除尺寸）或尺寸填错时整步不动
 	 * （见 `image/size.ts` 的 `pastedImageSizeOptions`）。
 	 */
 	autoSetImageSizeOnPaste: boolean;
 	/**
-	 * 在编辑器里粘贴图片文件时**由本插件接管**：自己把图片存进附件夹（一张一张、名字不撞、
-	 * 同时转成 `vaultConvertFormat`）并写好链接，一次粘多张也不会漏。
+	 * 在编辑器里粘贴图片文件时由本插件接管：把图片一张一张存进附件夹（名字不重复、
+	 * 同时转成 `vaultConvertFormat`）并写好链接，一次粘贴多张也不会漏。
 	 *
-	 * 为什么必须自己管：别的图片插件那条自动粘贴是**并发**执行的（Image Converter 的
-	 * `handlePaste` 里 `files.map(async …)`）：一次粘多张时每张各算各的输出名，同一秒算出来的
-	 * 名字撞在一起，后写的直接 `File already exists` 丢图（2026-09 用户报的"粘两张只剩第一张"）。
-	 * 关掉这一项就恢复"别人家的粘贴"行为（观察者 + 文本修复 + 尺寸观望表；别的插件没接管时
-	 * 图片就按 Obsidian 自己的方式落盘）。
+	 * 其他插件的自动粘贴并发执行，一批图同时算输出名，重名时后写的丢图，
+	 * 处理见 `bin/reference_docs/rule-registry.ts` 的 `image.paste-images`。
+	 * 关掉这一项就交回其他插件与 Obsidian 自己的处理，本插件只补文本与尺寸。
 	 */
 	takeOverImagePaste: boolean;
 	// ---- 聊天记录排版 ----
@@ -99,7 +97,7 @@ export interface ImageTransferSettings {
 	chatSortByTime: boolean;
 	/** 是否去掉消息正文里的 `@昵称` 提及 */
 	chatStripMentions: boolean;
-	/** 提及名单：一行一个用户名；填了只删名单里的提及，留空按空白与标点判断昵称边界 */
+	/** 用户名列表：一行一个用户名，补上自动判断不了的昵称（名字中间带空格）；用户名列表之外的 @提及照样删除 */
 	chatMentionNames: string;
 	/** 同一个人连发多条时合并成一条（只留第一条的头部） */
 	chatMergeSameUser: boolean;
@@ -125,16 +123,16 @@ export interface ImageTransferSettings {
 	/** 不同楼层之间是否留空行 */
 	bangumiBlankLineBetweenPosts: boolean;
 	/**
-	 * 粘贴后**自动排版**刚粘进来的那一段：像聊天记录（有"用户名 + 时间戳"头部）就整段修一遍
-	 * （收图 + 排版），不像就只把整块的缩进对齐到光标那一层（内容一个字不改）。
+	 * 粘贴后自动排版粘贴范围：像聊天记录（有"用户名 + 时间戳"头部）就整段处理一次
+	 * （导入外部图片与排版），不像就只把整块缩进对齐到光标所在层（正文不改动）。
 	 */
 	autoFixChatLogOnPaste: boolean;
 	/**
-	 * 粘贴后把这一段里的**外部路径图片**收进仓库：`![说明](file:///D:\图.png)` → `![[新名字]]`
+	 * 粘贴后把粘贴范围里的外部路径图片导入仓库：`![说明](file:///D:\图.png)` → `![[新名字]]`
 	 * （按「格式转换」那一组的目标格式转码）。
 	 *
-	 * 与"像不像聊天记录"**无关**：单条 QQ 消息本来就没有时间戳头部（"两张图 + 一段话"），
-	 * 但图片照样得进仓库，否则链接指着别人机器的绝对路径，换台机器就是裂图。
+	 * 与"像不像聊天记录"无关：单条 QQ 消息没有时间戳头部（"两张图 + 一段话"），
+	 * 但图片仍要导入仓库，否则链接指向别人机器的绝对路径，换一台电脑就无法显示。
 	 */
 	autoTransferImagesOnPaste: boolean;
 	// ---- 通用排版修复 ----
@@ -223,8 +221,8 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	// 路径留空＝按 PATH 与常见安装位置自动找它
 	pngquantPath: '',
 	pngquantQuality: '65-80',
-	// 整理时同时统一图片格式（默认开）：整理图片就是"把仓库里的图片收拾干净"，
-	// 格式统一是其中一环；目标格式沿用 vaultConvertFormat
+	// 整理时同时统一图片格式（默认开）：整理图片本来就是让仓库里的图片保持一致，
+	// 格式统一是其中一项；目标格式沿用 vaultConvertFormat
 	tidyConvertFormat: true,
 	// 合并完同时清一遍"没人引用的图片"（默认开，自己实现，见 image/unused.ts）：
 	// 与合并互补 —— 合并收的是"同一张图存了两份"，它收的是"一张都没人引用"
@@ -234,10 +232,10 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	imageSizeWidth: '100',
 	imageSizeHeight: '',
 	imageSizeOverwrite: true,
-	// 粘贴进来的图片同时套上默认尺寸（默认开）：粘贴的多半是聊天截图，尺寸统一了笔记才整齐；
-	// 只改刚粘的那一段，宽度留空 / 填错时整步不动，撤销一次即可回退
+	// 粘贴进来的图片同时套用默认尺寸（默认开）：粘贴的多半是聊天截图，尺寸统一了笔记才整齐；
+	// 只改刚粘的这一段，宽度留空 / 填错时整步不动，撤销一次即可回退
 	autoSetImageSizeOnPaste: true,
-	// 粘贴图片由本插件接管（默认开）：一次粘多张时别的插件会并发撞名丢图，我们一张一张来
+	// 粘贴图片由本插件接管（默认开）：一次粘多张时别的插件会并发重名丢图，我们一张一张来
 	takeOverImagePaste: true,
 	// 以下默认值与旧版本排版结果完全一致，升级后已有笔记不会被改动
 	chatShowUsername: true,
@@ -251,7 +249,7 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	chatSortByTime: true,
 	// 去掉 @ 提及会删正文，默认关：要用的自己打开（设置 → 文本排版 → 提取为纯内容的格式）
 	chatStripMentions: false,
-	// 留空时按空白与标点判断昵称边界；填了名字只删名单里的
+	// 用户名列表：补上自动判断不了的昵称，其余提及照旧按空白与标点删
 	chatMentionNames: '',
 	// 同一个人的相邻消息合并成一条（只留第一条的头部）—— 见 text/chat-log.ts
 	chatMergeSameUser: true,
@@ -381,24 +379,21 @@ export function resolveConvertPlan(settings: {
 }
 
 /**
- * 粘贴后**自动做哪几件事** —— 三件事各自认自己的开关，互不牵连
- * （见设置面板「图片 → 粘贴」那一组）。
+ * 粘贴后自动处理的项（设置面板「图片 → 粘贴」那一组）。
  *
- * 为什么要分开：它们本来是两个功能 —— **智能排版**（这段文字怎么排、缩进归谁管）与
- * **智能转换图片**（把 `file:///D:\…` 这种指着别人机器绝对路径的图片收进仓库）。
- * 粘一条 QQ 消息（"两张图 + 一段话"，没有时间戳头部）时，排版那条路认不出它是聊天记录，
- * 可图片照样得进库；反过来只想要图片、不想让插件动文字的人也可以只留收图那一项。
+ * 三项各自受自己的开关控制，互不牵连；处理规则见 `bin/reference_docs/rule-registry.ts` 的
+ * `cross.auto-fix-paste`。
  */
 export interface PasteFixPlan {
-	/** 收图：这一段里的外部路径图片复制进仓库、换成内部链接（`autoTransferImagesOnPaste`） */
+	/** 导入外部图片：粘贴范围里的外部路径图片复制进仓库、换成内部链接（`autoTransferImagesOnPaste`） */
 	transfer: boolean;
-	/** 排版：像聊天记录就整段排，不像就只把整块缩进对齐到光标那一层（`autoFixChatLogOnPaste`） */
+	/** 排版：像聊天记录就整段排版，不像就只把整块缩进对齐到光标所在层（`autoFixChatLogOnPaste`） */
 	typeset: boolean;
-	/** 套尺寸（`autoSetImageSizeOnPaste` → `pastedImageSizeOptions`）；`null` = 这一步不做 */
+	/** 套用默认尺寸（`autoSetImageSizeOnPaste` → `pastedImageSizeOptions`）；`null` 表示不做这一步 */
 	size: ImageSizeOptions | null;
 }
 
-/** 三件事全关时返回 null：这一趟粘贴一笔都不动（调用方据此连读都不用读） */
+/** 三项全部关闭时返回 null：本次粘贴不做改动，调用方无需读取正文 */
 export function pasteFixPlanFrom(settings: ImageTransferSettings): PasteFixPlan | null {
 	const plan: PasteFixPlan = {
 		transfer: settings.autoTransferImagesOnPaste !== false,

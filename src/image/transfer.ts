@@ -54,10 +54,10 @@ export async function importImageBytes(
 	// 剪贴板里偶尔把整段 data URL 当名字：扩展名过长或带非法字符时不要它，按无扩展名处理
 	const ext = rawExt.length > 10 || /[\\/:*?"<>|\s]/.test(rawExt) ? '' : rawExt;
 	const now = window.moment();
-	// 这张图最终会是什么格式：**名字按最终扩展名生成**（`generateUniqueTargetPath` 只认
+	// 这张图最终会是什么格式：**名字按最终扩展名生成**（`generateUniqueTargetPath` 只处理
 	// "文件最终会有的名字"，撞了它自己会往后推一秒）。按源扩展名生成会出这种事：同一批里的
-	// png 与 jpg 落在同一秒，两个名字各自"没被占"，可两张最终都叫 `xxx.webp`
-	// （2026-09 用户报的"粘贴多张图只有第一张转了 webp"）。
+	// png 与 jpg 在同一秒生成，两个名字各自"没被占"，可两张最终都叫 `xxx.webp`
+	// （2026-09 用户报告的"粘贴多张图只有第一张转了 webp"）。
 	const planned = plannedExtension(formatImageName(settings.imageNamePreset, ext, now), plan);
 	const namingExt = planned ? `.${planned}` : ext;
 	const { newFileName, targetVaultPath } = await generateUniqueTargetPath(
@@ -107,7 +107,7 @@ export async function importImageBytes(
  * @param reservedPaths 批次内已预留的完整路径（整库处理时跨笔记共用）
  * @param reservedBasenames 仓库级 basename 注册表（整库处理时跨笔记共用）
  * @returns 处理后的文本 + 内容是否真的改了 + **本次新建的文件**（调用方写回失败时要拿它回滚，
- *   不然就是"图进了库、链接没写上"的孤儿附件）
+ *   否则会出现"图片已存入仓库、链接没有写上"的附件）
  */
 export async function transferImagesInText(
 	app: App,
@@ -127,7 +127,7 @@ export async function transferImagesInText(
 	const rp = reservedPaths ?? new Map<string, string>();
 	// 调用方没有传入仓库级名字表时，从仓库现取一份：空表会让不同文件夹里的图片同名
 	const rbn = reservedBasenames ?? buildVaultBasenameMap(app);
-	// 转换计划在整批里只算一次：目标格式认不出来（手改坏了 data.json）就是"不转"
+	// 转换计划在整批里只算一次：目标格式识别不出来（手改坏了 data.json）就是"不转"
 	const plan = settings.convertImportedImages === false
 		? null
 		: convertPlanFrom(
@@ -183,7 +183,7 @@ export async function transferImagesInText(
 
 /**
  * 远程图片导入：Bangumi 网页里的正文图片是 `https://…jpg`，聊天记录那条
- * `transferImagesInText` 只认 `file:///…` / 盘符路径，所以这里补一条**只给网页导入用**的入口。
+ * `transferImagesInText` 只处理 `file:///…` / 盘符路径，所以这里补一条**只给网页导入用**的入口。
  *
  * 不把这个逻辑放进 `transferImagesInText`：那条路会在整库排版 / 粘贴时执行，
  * 不能让普通排版突然去下载全库的远程图片。
@@ -279,9 +279,9 @@ export async function transferRemoteImagesInText(
 /**
  * 丢弃**本次刚导入、还没有任何引用**的图片（写回失败时的回滚）。
  *
- * 为什么要回滚：导入是"先复制文件、再写回链接"两步，中间隔着异步（收图、转码、排版）。
+ * 为什么要回滚：导入是"先复制文件、再写回链接"两步，中间隔着异步（导入外部图片、转码、排版）。
  * 期间编辑器内容一变，调用方就不敢写回了 —— 这时文件已经躺在附件夹里，链接却永远不会出现，
- * 于是攒出一堆谁也指不到的孤儿附件（2026-09 用户库里 40 张就是这么来的）。
+ * 于是留下了一批没有任何笔记引用的附件（2026-09 用户库里的 40 张就是这样产生的）。
  *
  * 走 Obsidian 自己的删除（`fileManager.trashFile` → 用户设置的回收站）；
  * 删不动只记日志：这些文件是我们几毫秒前刚建的，不会覆盖任何已有内容。
@@ -299,7 +299,7 @@ export async function discardImportedFiles(app: App, files: TFile[]): Promise<vo
 /**
  * 处理一篇笔记里的外部绝对路径图片：复制进仓库 + 换成内部双链。
  *
- * 写盘失败时把**本次刚导入的文件**一并回滚（否则链接没写上，附件先留在库里 = 孤儿附件），
+ * 写盘失败时把**本次刚导入的文件**一并回滚（否则链接没有写上，附件仍留在仓库里，没有任何笔记引用它），
  * 错误照旧抛给调用方，让批量外壳去汇报。
  *
  * @returns 内容是否真的改了（调用方据此决定要不要写盘）

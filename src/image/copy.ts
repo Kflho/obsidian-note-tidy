@@ -31,7 +31,7 @@ export interface CopyableImage {
 /**
  * 链接目标是不是磁盘绝对路径。
  *
- * 只认盘符（`D:\`）、UNC（`\\server\share`）与 `file://` 三种；
+ * 只处理盘符（`D:\`）、UNC（`\\server\share`）与 `file://` 三种；
  * **`/开头` 不算** —— 在 Obsidian 里那是"仓库根目录"，当成磁盘根会去扫整个盘。
  */
 export function isExternalTarget(target: string): boolean {
@@ -161,7 +161,7 @@ export async function resolveImageFiles(app: App, sourcePath: string, refs: Imag
 /**
  * 复制结果的一句话（纯函数，便于单测）。
  *
- * 报的是**实际进剪贴板的张数**；有解析不到的引用时补一句，说明数字为什么比选中的少。
+ * 报告的是**实际进剪贴板的张数**；有解析不到的引用时补一句，说明数字为什么比选中的少。
  */
 export function describeCopyResult(plan: ImageResolvePlan, withText: boolean): string {
 	const count = plan.images.length;

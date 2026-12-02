@@ -59,7 +59,7 @@ export class NoticeSuppressor {
 				for (const mutation of mutations) {
 					const nodes = Array.from(mutation.addedNodes);
 					for (const node of nodes) {
-						// 只认通知本身（`.notice`）：`.notice-container` 是**常驻**的那个壳，
+						// 只处理通知本身（`.notice`）：`.notice-container` 是**常驻**的那个壳，
 						// 给它加隐藏类会连带藏掉之后所有通知（v1.1.4 的坑）
 						if (isElementNode(node) && node.classList.contains('notice')) {
 							node.classList.add(SUPPRESSED_CLASS);

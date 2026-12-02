@@ -17,7 +17,7 @@ import { existsSync } from 'fs';
  * 源码 GPL 或商业授权）。把它打进 0-BSD 的社区插件里，既改变整个分发包的许可、又要多背
  * 1 MB 的 base64（市场安装只拉 main.js / manifest / styles 三个文件，二进制只能编进 main.js），
  * 所以划的界线是：**用户装，插件只负责找到它**。Image Converter 也是这个界线 ——
- * 它连 `PATH` 都不找，只认设置里那个完整路径。
+ * 它不使用 `PATH`，只使用设置里那个完整路径。
  *
  * ## 调用方式（与 Image Converter 完全一致，实测它的实现）
  *
@@ -48,7 +48,7 @@ const PROBE_TIMEOUT_MS = 5000;
 /** 设置里留空时先按这个命令名找（交给系统按 `PATH` 解析，Windows 上会补 `.exe`） */
 export const PNGQUANT_COMMAND = 'pngquant';
 
-/** 一次探测的结果：真正能用的那个可执行文件 + 它自己报的版本 */
+/** 一次探测的结果：真正能用的那个可执行文件 + 它自己报告的版本 */
 export interface PngquantProbeResult {
 	path: string;
 	version: string;

@@ -1,14 +1,8 @@
 /**
  * 「粘贴图片」：剪贴板里的图片文件由本插件自己接管。
  *
- * ## 为什么是我们接管
- *
- * 编辑器里粘贴图片时，本来一直是 Image Converter 的自动粘贴在管。但它那边是
- * **并发**执行的（`handlePaste` 里 `files.map(async …)`）：一批图各算各的输出名，
- * 同一秒算出来的名字撞在一起，后写的那个直接 `File already exists` 丢图 ——
- * 2026-09 用户实测"粘两张只剩第一张"。它既没有开关、也不看 `defaultPrevented`，
- * 我们抢不了这次粘贴，只能让它别再管（它的「Never process filenames」设为 `*`），
- * 由我们把这件事做对：**一张一张来**，名字用本插件那套不撞名的规矩。
+ * 接管理由与重名丢图的问题见 `bin/reference_docs/rule-registry.ts` 的 `image.paste-images`。
+ * 本模块按笔记里已有的命名规则一张一张存盘，名字不重复。
  *
  * ## 分工
  *
@@ -76,7 +70,7 @@ export function imageFilesFromClipboard(clipboard: DataTransfer | null): File[] 
  * 这张图存进仓库时用什么名字（命名模板靠扩展名判"要不要转格式"）。
  *
  * 剪贴板里的图常常没有文件名、或只有 `image` 这种没有扩展名的名字，那时按 MIME 补一个；
- * 实在认不出来就给 `pasted-image.png`（存图那一步还会按魔数再认一遍，认不出就保持原样）。
+ * 实在识别不出来就给 `pasted-image.png`（存图那一步还会按魔数再认一遍，识别不出就保持原样）。
  */
 export function pastedImageName(file: File): string {
 	const raw = file.name ?? '';
@@ -105,11 +99,11 @@ export function buildPasteText(text: string, links: string[]): string {
 }
 
 /**
- * 「这次粘贴被别的插件抢走了」的提醒：**一次会话只说一次**。
+ * 「其他插件已接管这次粘贴」的提醒：**一次会话只说一次**。
  *
- * 本插件接管粘贴的前提是"没人管这一次"（别人 `preventDefault` 了就说明它已经在存这些图了，
- * 我们再动手就会存两份）。可别的插件那条路一次粘多张会撞名丢图（2026-09 用户实测
- * "粘两张只剩第一张"），而它们的开关藏在自己的设置里 —— 不说一句，用户只会觉得我们的接管失效了。
+ * 本插件接管粘贴的前提是其他插件没有处理这次粘贴（其他插件 `preventDefault` 了就说明它已经在存这些图了，
+ * 我们再动手就会存两份）。可那个实现一次粘多张会重名丢图（2026-09 用户实测
+ * "粘两张只剩第一张"），而它的开关在自己的设置里 —— 不说一句，用户只会觉得我们的接管失效了。
  *
  * 提醒里点名「Never process filenames」，是因为那是唯一能让对方让开的开关
  * （Image Converter 里那一项只作用于它的自动粘贴 / 拖放，右键与批量功能都还在）。
@@ -123,7 +117,7 @@ export class PasteTakeoverHint {
 		this.notify = notify;
 	}
 
-	/** 提示一次「这次粘贴被别人接管了」；本会话已经提示过就什么都不做 */
+	/** 提示一次「其他插件已接管这次粘贴」；本会话已经提示过就什么都不做 */
 	maybeShow(): void {
 		if (this.shown) return;
 		this.shown = true;

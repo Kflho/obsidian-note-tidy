@@ -7,7 +7,7 @@ Note Tidy（`note-tidy`）：Obsidian 桌面插件，负责图片整理与文本
 - 图片：外部路径图片导入为 `![[...]]`、乱码改名、设置尺寸、跨文件夹引用、清理未引用图片。
 - 文本：纯文本公式转 `$…$`、LaTeX 排版、中英/数字/公式空格、标点宽度、行首缩进、块标记、列表编号、标题级别、标签归位与排序、板块排序、QQ/微信聊天记录排版。
 - 粘贴：Ctrl+V 只排版粘贴范围，输出纯内容（不含用户名、日期、时间，消息间不空行）；编辑器右键「粘贴为聊天记录」输出完整格式。
-- 快速修复：一条命令完成「收外部图片 + 修整篇排版」；粘贴自动处理分收图、排版、套尺寸三个开关，只改粘贴范围。
+- 快速修复：一条命令完成「导入外部图片 + 修整篇排版」；粘贴自动处理分导入外部图片、排版、套用默认尺寸三个开关，只改粘贴范围。
 - 复制图片：把图片文件写入系统剪贴板，可粘贴到文件夹；选区含文字时写图文 HTML，聊天窗口可粘贴「文字 + 图片」；可选 Ctrl+C 接管。
 - 右键菜单：图片、笔记、文件浏览器三个菜单；只插入本插件项，可逐项开关。
 - 状态栏：可选显示当前选区图片数。
@@ -81,10 +81,10 @@ npm test
 ## 粘贴与菜单
 
 - 粘贴自动处理只作用于刚粘贴的范围：`paste-watch.ts` 登记起点，`editor-change` 后用 `fixPastedRange` 一次写回；不改整篇，不写盘。
-- 三开关：收图 `autoTransferImagesOnPaste`、排版 `autoFixChatLogOnPaste`、套尺寸 `autoSetImageSizeOnPaste`；全关时 `pasteFixPlanFrom` 返回 `null`。
+- 三开关：导入外部图片 `autoTransferImagesOnPaste`、排版 `autoFixChatLogOnPaste`、套用默认尺寸 `autoSetImageSizeOnPaste`；全关时 `pasteFixPlanFrom` 返回 `null`。
 - Ctrl+V 用 `plainContentOptions`：不显示用户名/日期/时间，消息间不空行，保留图片顺序；右键「粘贴为聊天记录」用完整头部格式。
-- 接管图片粘贴：`takeOverImagePaste`，检查 `evt.defaultPrevented`；自己的粘贴先存图再写链接，随后走同一趟范围处理。
-- 异步期间正文被改或写入失败时，删掉本趟导入的文件，避免孤儿附件。
+- 接管图片粘贴：`takeOverImagePaste`，检查 `evt.defaultPrevented`；本插件接管的粘贴先存图再写链接，随后走同一套范围处理。
+- 异步期间正文被改或写入失败时，删掉本次导入的文件，避免留下没有任何笔记引用的附件。
 - 菜单只插入本插件项：`menu-injector.ts` 记录/过滤/插入；隐藏分 `addItem` 时与显示后 DOM 两道；作用域留 30 秒；菜单对象可能复用，用本次编号区分；本插件项打 `OWN_MENU_ITEM` 记号。
 
 ## 改动指南

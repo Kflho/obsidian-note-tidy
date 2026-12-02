@@ -93,7 +93,7 @@ function protectedRanges(line: string): Array<[number, number]> {
 	return ranges;
 }
 
-/** 区间是否落在受保护区域内 */
+/** 区间是否位于受保护区域内 */
 function insideRanges(ranges: Array<[number, number]>, start: number, end: number): boolean {
 	for (const [rangeStart, rangeEnd] of ranges) {
 		if (start < rangeEnd && end > rangeStart) return true;

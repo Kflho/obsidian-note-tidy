@@ -11,7 +11,7 @@ import { inlineCodeRanges, markFenceLines } from '../text/line-scan';
  *
  * ## 什么算"一张图片"
  *
- * 只认**嵌入**（正文里真的会渲染成图片的那两种写法），不认指向图片的普通链接：
+ * 只处理**嵌入**（正文里真的会渲染成图片的那两种写法），不支持指向图片的普通链接：
  * - 双链嵌入 `![[图.png]]`、带尺寸 / 别名 / 片段 `![[图.png|100]]`、`![[图.png#center]]`；
  * - Markdown 嵌入 `![说明](附件/图.png)`，含外部绝对路径 `![说明](D:\图.png)`。
  *
@@ -23,7 +23,7 @@ import { inlineCodeRanges, markFenceLines } from '../text/line-scan';
  * 开头的 `---` 多半是分隔线，按 frontmatter 判会把"以 --- 包起来"的内容整段覆盖）。
  *
  * **表格里的图片也算**：`![[图.png\|100]]` 里那个反斜杠是转义（GFM 表格里 `|` 必须转义），
- * 取到目标后使用 `unescapeTableTarget` 还原成 `图.png` —— 不还原就认不出是图片，
+ * 取到目标后使用 `unescapeTableTarget` 还原成 `图.png` —— 不还原就识别不出是图片，
  * 状态栏数不到、右键复制也拿不到它。
  */
 
@@ -54,7 +54,7 @@ function markdownTarget(raw: string): string {
 	return target.replace(/\s+["'][^"']*["']\s*$/, '');
 }
 
-/** 这个位置落在某段行内代码里吗（区间左闭右开） */
+/** 这个位置是否在行内代码区间内（区间左闭右开） */
 function isInRanges(index: number, ranges: Array<[number, number]>): boolean {
 	return ranges.some(([start, end]) => index >= start && index < end);
 }
@@ -152,7 +152,7 @@ export function countDistinctImageRefs(text: string): number {
 	return distinctImageRefs(collectImageRefs(text)).length;
 }
 
-/** 光标 / 鼠标位置落在哪条图片嵌入里（右键点在图片上时就是它） */
+/** 光标或鼠标所在位置属于哪一条图片嵌入（右键点在图片上时使用） */
 export function findImageRefAt(refs: ImageRef[], offset: number): ImageRef | null {
 	return refs.find(ref => offset >= ref.from && offset < ref.to) ?? null;
 }

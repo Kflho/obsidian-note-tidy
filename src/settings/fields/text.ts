@@ -83,12 +83,6 @@ export const TEXT_SECTION: FieldSection = {
 					control: { type: 'toggle' },
 				},
 				{
-					key: 'chatMentionNames',
-					name: '提及名单',
-					desc: '一行一个用户名。填写后只删这些名字的 @提及，留空按空白与标点判断昵称边界。',
-					control: { type: 'textarea', placeholder: '徐晃 何许人也', rows: 3 },
-				},
-				{
 					key: 'chatImageOrder',
 					name: '图文消息中图片的位置',
 					desc: '控制完整格式中图片相对文字的位置；纯内容保持原顺序。',
@@ -131,6 +125,12 @@ export const TEXT_SECTION: FieldSection = {
 					name: '去掉 @ 提及',
 					desc: '删除消息正文中的 @昵称。默认关闭。',
 					control: { type: 'toggle' },
+				},
+				{
+					key: 'chatMentionNames',
+					name: '用户名列表',
+					desc: '一行一个用户名，补上自动判断不了的昵称（名字中间带空格）。列表外的 @提及仍按空白与标点删掉。',
+					control: { type: 'textarea', placeholder: '徐晃 何许人也', rows: 3 },
 				},
 			],
 		},

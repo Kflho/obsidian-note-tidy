@@ -3,21 +3,21 @@
  *
  * ## 为什么单独来一套
  *
- * 只放"文件拖放列表"（CF_HDROP）时，QQ / 微信 贴出来只有图片，正文那句文字没了 ——
+ * 只放"文件拖放列表"（CF_HDROP）时，粘贴到 QQ / 微信 后只有图片，正文那句文字没了 ——
  * 而选区里明明是一段带图的文字。Windows 上让聊天窗口贴出**图文混排**的标准做法是
  * **HTML Format**（CF_HTML）：把文字与 `<img>` 一起写进去，程序自己解析。
  *
  * ## 几条踩过的规矩（改这个模块前先看）
  *
- * 1. **混排这条复制里不能有文件列表**（2026-09 用户实测：只放文件列表时 QQ 贴出来只有图片）。
+ * 1. **混排这条复制里不能有文件列表**（2026-09 用户实测：只放文件列表时粘贴到 QQ 后只有图片）。
  *    QQ 的粘贴处理是先看有没有文件，有文件就直接当图片上传 —— 那段文字根本没机会出现。
  *    所以混排只写 HTML 与纯文本，**不写 CF_HDROP**；纯图片（选区里没文字）才走文件列表那条路。
  *    代价：混选复制粘不到文件夹里（要图片文件就选纯图片，或者用「复制图片」菜单项）；
  * 2. **图片内嵌成 data URI**（`<img src="data:image/png;base64,…">`）：`file:///` 只在 Word
  *    这类允许读本地文件的程序里好使，浏览器内核的程序（QQ NT / 微信）从非 file 页面加载
- *    `file:///` 子资源会被拦掉，贴出来就是一张裂图。读不到 / 太大时退回 `file:///`（见 `imageSourceMap`）；
+ *    `file:///` 子资源会被拦掉，图片无法显示。读不到 / 太大时退回 `file:///`（见 `imageSourceMap`）；
  * 3. **不要同时放位图**：剪贴板里一旦有 CF_BITMAP，微信 / 企业微信 就不再解析 HTML
- *    （贴出来只剩一张图）—— 所以混排那条路一份位图也不放；
+ *    （粘贴后只剩一张图）—— 所以混排那条路一份位图也不放；
  * 4. **CF_HTML 是 UTF-8 字节流**，头里的偏移量是**字节**偏移不是字符偏移 ——
  *    中文一个字三字节，按字符数算头就会错位，程序解析出来就是乱码；
  * 5. 头里的偏移量位数固定（这里补零到 10 位），否则"先算头再填数"会把头本身撑长、数值全错。
@@ -53,7 +53,7 @@ export interface CopySelection {
 	from: number;
 }
 
-/** 扩展名 → MIME；不认识的返回 null（那就别内嵌，退回 `file:///`） */
+/** 扩展名 → MIME；不支持识的返回 null（那就别内嵌，退回 `file:///`） */
 export function mimeTypeOf(filePath: string): string | null {
 	const extension = /\.([a-z0-9]+)$/i.exec(filePath)?.[1]?.toLowerCase() ?? '';
 	const table: Record<string, string> = {
@@ -79,7 +79,7 @@ export function dataUriOf(bytes: Uint8Array, mime: string): string {
  * 每张图的 `<img src>` 取值：**能内嵌就内嵌**，否则退回 `file:///`。
  *
  * 为什么不一律用 `file:///`：QQ NT / 微信 是浏览器内核，从非 `file` 页面加载 `file:///`
- * 子资源会被安全策略拦掉（贴出来是裂图）；data URI 则哪儿都能渲染。代价是剪贴板变大，
+ * 子资源会被安全策略拦掉（图片无法显示）；data URI 则哪儿都能渲染。代价是剪贴板变大，
  * 所以有上限（`MAX_EMBED_BYTES` / `MAX_EMBED_TOTAL_BYTES`），超了就退回 `file:///`。
  *
  * @param readBytes 读文件的实现（默认读磁盘；测试里塞个替身，就不碰真文件）
@@ -120,7 +120,7 @@ export async function imageSourceMap(
 /**
  * 由选区与解析出来的图片拼出"图文混排"那份内容；纯图片（选区里没别的文字）返回 null。
  *
- * 返回的形状与 `clipboard.ts` 的 `RichClipboardContent` 一致（那边只认 `text` 与 `html`）。
+ * 返回的形状与 `clipboard.ts` 的 `RichClipboardContent` 一致（那边只处理 `text` 与 `html`）。
  *
  * @param selection 选区（没有选区时传 null，直接走纯图片那条路）
  * @param images 这次解析出来的图片（位置是**整篇**坐标）
@@ -133,7 +133,7 @@ export async function buildRichContent(
 ): Promise<{ text: string; html: string } | null> {
 	if (!selection) return null;
 
-	// 只认落在选区里的引用：选区之外的那些是"光标处那张图"，不属于这次复制的内容
+	// 只处理位于选区内的引用：选区之外的那些是"光标处那张图"，不属于这次复制的内容
 	const placements: RichImage[] = images
 		.map(image => ({ path: image.path, from: image.from - selection.from, to: image.to - selection.from }))
 		.filter(image => image.from >= 0 && image.to <= selection.text.length);
@@ -178,7 +178,7 @@ export function hasTextBesidesImages(text: string, ranges: Array<{ from: number;
  *
  * **只编会破坏 URL 解析的那几个字符**（空格、`#`、`?`、`%`），中文原样留着：
  * 文档是 UTF-8，中文写在属性里没问题；而 QQ 这类程序拿到 src 后可能直接当路径去开文件
- * （`CreateFile` 认中文、不认 `%E5%9B%BE` 这种转义），Chromium 那边两种写法都能解析 ——
+ * （`CreateFile` 认中文、不支持 `%E5%9B%BE` 这种转义），Chromium 那边两种写法都能解析 ——
  * 原样留着是唯一两边都稳的写法。反斜杠先统一成正斜杠。
  */
 export function fileUrlOf(absolutePath: string): string {
@@ -194,7 +194,7 @@ export function escapeHtml(text: string): string {
 }
 
 /**
- * 由原文与图片位置拼出 HTML 片段：图片落在它原来的位置上，其余按文本转义，换行变 `<br>`。
+ * 由原文与图片位置拼出 HTML 片段：图片按原来的顺序输出，其余按文本转义，换行变 `<br>`。
  *
  * @param srcOf 图片路径 → `<img src>` 的取值，默认磁盘 `file:///` 地址
  */
@@ -207,7 +207,7 @@ export function buildHtmlFragment(
 	let cursor = 0;
 
 	for (const image of [...images].sort((a, b) => a.from - b.from)) {
-		// 位置重叠的（同一个位置解析出两条引用）只认前一条，免得片段里文字被覆盖
+		// 位置重叠的（同一个位置解析出两条引用）只处理前一条，免得片段里文字被覆盖
 		if (image.from < cursor || image.to > text.length) continue;
 		parts.push(escapeHtml(text.slice(cursor, image.from)));
 		parts.push(`<img src="${escapeHtml(srcOf(image.path))}">`);

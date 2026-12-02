@@ -11,7 +11,7 @@ import type { HiddenItems, MenuScope } from './menu-hidden';
  *
  * Obsidian 没给插件"往原生菜单追加一项"的接口，也没给"这个菜单里有什么"的接口：
  * 社区里的图片插件基本都自己弹一份菜单（`preventDefault` 掉原生的），代价是原生项与
- * 其它插件的项全没了。本插件不接管菜单，改成**在菜单正在建 / 将要显示的时候看一眼**：
+ * 其它插件的项全没了。本插件不接管菜单，改成**在菜单正在建 / 将要显示的时候读取一次**：
  *
  * - `addItem`：记下这一项叫什么，并按设置里那份隐藏名单决定要不要真的加进去；
  * - `showAtMouseEvent` / `showAtPosition`：菜单已建完、还没显示 —— 我们的项在这里插，
@@ -63,7 +63,7 @@ const ARM_MARK = Symbol('noteTidyMenuArm');
  * 1. 被"隐藏名单"误伤 —— 标题一旦进了名单，"管理右键菜单"就再也点不开（2026-09 的 bug）；
  * 2. 混进"检测到的项"里，管理面板的"其它项"一栏会列出我们自己。
  *
- * 自己的项只认自己的开关，所以**任何加法路径**（插进去的 / `editor-menu` 追加的）都不能过滤它。
+ * 自己的项只受自己的开关控制，所以**任何加法路径**（插进去的 / `editor-menu` 追加的）都不能过滤它。
  */
 export const OWN_MENU_ITEM = Symbol('noteTidyOwnMenuItem');
 
@@ -72,7 +72,7 @@ function isOwnMenuItem(builder: (item: MenuItem) => unknown): boolean {
 	return (builder as { [OWN_MENU_ITEM]?: boolean })[OWN_MENU_ITEM] === true;
 }
 
-/** 我们自己的菜单项标题都带这个后缀（从 DOM 里读回来的项只能靠它认出来） */
+/** 我们自己的菜单项标题都带这个后缀（从 DOM 里读回来的项只能靠它识别出来） */
 const OWN_TITLE_SUFFIX = '（Note Tidy）';
 
 /** 这个标题是不是我们自己加的项 */
@@ -289,7 +289,7 @@ export function observeMenuInstance(
 		const merged = [...fromDom, ...collected.filter(title => !fromDom.includes(title))];
 		collected.splice(0, collected.length, ...merged);
 
-		// 先摘掉隐藏名单里的项，再排序、再报检测结果（报的仍是"这个菜单里本来有哪些项"）
+		// 先摘掉隐藏名单里的项，再排序、再报检测结果（报告的仍是"这个菜单里本来有哪些项"）
 		removeHiddenItems(menu, options.scope, parseHiddenItems(options.getSettings().menuHiddenItems), ownTitles, doc);
 		moveOwnItemsFirst(menu, ownTitles, doc);
 		options.onDetected(options.scope, [...collected]);
@@ -334,9 +334,9 @@ export function installMenuInjector(menuClass: typeof Menu, options: MenuInjecto
 	/**
 	 * 这一轮里**每份菜单各自**记一份清单；只有"真的要显示的那份"才算数。
 	 *
-	 * 不能只认"第一份菜单"：Obsidian 的编辑器菜单带二级菜单（格式 / 块类型那一套：
+	 * 不能只处理"第一份菜单"：Obsidian 的编辑器菜单带二级菜单（格式 / 块类型那一套：
 	 * 正文、1 级标题…、引用、任务列表、表格、脚注、标注），而二级菜单可能比主菜单**先**建 ——
-	 * 认错了就会把二级菜单的项当成"笔记菜单里有什么"（2026-09 的 bug）。
+	 * 判断错了就会把二级菜单的项当成"笔记菜单里有什么"（2026-09 的 bug）。
 	 */
 	let buffers = new Map<MarkedMenu, string[]>();
 	/** 这一轮最后建的那份菜单（万一某条路径不经过 show*，保底就认它 —— 主菜单通常最后建） */
@@ -388,7 +388,7 @@ export function installMenuInjector(menuClass: typeof Menu, options: MenuInjecto
 	proto.addItem = function (this: Menu, builder: (item: MenuItem) => unknown): Menu {
 		const armed = options.isArmed();
 		if (armed === null) return originalAddItem.call(this, builder);
-		// 我们自己的项：原样放行（不过滤、不记录）—— 它只认自己的开关
+		// 我们自己的项：原样放行（不过滤、不记录）—— 它只受自己的开关控制
 		if (isOwnMenuItem(builder)) return originalAddItem.call(this, builder);
 
 		if (armed !== currentArmed) {
