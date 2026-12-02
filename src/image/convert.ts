@@ -7,7 +7,7 @@ import type { PngquantRunner, PngquantSettings } from './pngquant';
 /**
  * 图片格式转换（**自带编码器**，不依赖任何别的插件）。
  *
- * ## 需要自己写
+ * ## 自己写的原因
  *
  * 以前这一层是借 Image Converter 的转码器（`imageProcessor.processImage`）：
  * 解码、缩放、编码都由它做。但它那边的粘贴处理是**并发**执行的（`handlePaste` 里
