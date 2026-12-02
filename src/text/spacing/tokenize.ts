@@ -343,7 +343,7 @@ const EMPHASIS_CHARS = new Set<string>([...'*_=~']);
 
 /**
  * 一段标记算不算强调标记：`*` `**` `***`、`_` `__` `___`、`==`、`~~`。
- * 单个 `=` 与单个 `~` 不算 —— `a=b`、`x~y` 里它们是普通符号。
+ * 单个 `=` 与单个 `~` 不算 —— `a=b`、`x~y` 里这些对象是普通符号。
  */
 function emphasisMarker(text: string): string | null {
 	if (/^\*{1,3}$/.test(text) || /^_{1,3}$/.test(text) || text === '==' || text === '~~') return text;
@@ -758,7 +758,7 @@ function markPipePieces(pieces: Piece[]): void {
 	}
 }
 
-/** `&&` 这类连着的同一个符号合成一段，免得规则在它们中间又插一个空格 */
+/** `&&` 这类连着的同一个符号合成一段，免得规则在这些规则中间又插一个空格 */
 function markSymbolRuns(pieces: Piece[], char: string): void {
 	let i = 0;
 	while (i < pieces.length) {
@@ -788,7 +788,7 @@ function markSymbolRuns(pieces: Piece[], char: string): void {
  * 加了空格就把 `e.g.` 拆成 `e. g.`、把 `Q&A` 拆成 `Q & A`；
  * 文字格式 4「专有名词空格以原有形式为准」说的就是这种情形。
  *
- * 缩写点还要改成 `other`（跟小数点 `3.14` 里的点一样）：不然"标点后空一格"那条
+ * 缩写点还要改成 `other`（跟小数点 `3.14` 里的点一样）：不然"标点后空一格"那一项
  * 老规则照样会在 `e.` 和 `g` 之间补一个空格。
  */
 function markAbbreviationPieces(pieces: Piece[]): void {

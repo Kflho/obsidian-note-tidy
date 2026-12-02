@@ -69,7 +69,7 @@ export const TEXT_SUBMENU_TITLE = '文本排版';
  * 「整理图片」的名称。
  *
  * 命令面板（`tidy-images`）、文件 / 文件夹右键的「图片功能」二级栏、左侧栏图标提示语
- * 共用这一份。转换格式、合并重复图片、清理未引用图片这三步写在管理面板的说明与
+ * 共用这一份图片。转换格式、合并重复图片、清理未引用图片这三步写在管理面板的说明与
  * README 中，菜单与命令面板只显示名称。
  */
 export const TIDY_IMAGES_LABEL = '整理图片';
@@ -229,7 +229,7 @@ export function addOwnMenuItems(menu: Menu, entries: OwnMenuEntry[]): void {
 /**
  * 编辑器里这次涉及的图片 + 选区原文。
  *
- * 选区里有图片就取选区里的（批量），没有才回退到光标处那一条
+ * 选区里有图片就取选区里的（批量），没有才回退到光标处那一项
  * （右键点在图片上时，光标就在那条链接里）。
  * 选区原文一并给出：里面有文字时"复制图片"要连文字一起复制（图文混排，见 `rich-copy.ts`）。
  */
@@ -384,7 +384,7 @@ export function registerImageMenu(
 				manage: () => actions.openMenuManager(),
 			});
 			addOwnMenuItems(menu, entries);
-			// 返回加进去的标题：菜单显示后要按这个把它们挪到最前面
+			// 返回加进去的标题：菜单显示后要按这个把这些菜单挪到最前面
 			return entries.map(entry => entry.title);
 		},
 		onCleanup: (cleanup) => plugin.register(cleanup),

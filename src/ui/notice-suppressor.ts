@@ -110,7 +110,7 @@ export class NoticeSuppressor {
 		}
 	}
 
-	/** 把"此刻还在页面上"的通知藏住（它们自己到期消失，不必我们清理） */
+	/** 把"此刻还在页面上"的通知藏住（这些对象自己到期消失，不必我们清理） */
 	private hideLeftovers(): void {
 		this.cancelLeftoverTimer();
 		this.unhideLeftovers();

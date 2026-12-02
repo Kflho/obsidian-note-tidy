@@ -96,7 +96,7 @@ const INLINE_CODE_RE = /(`+)([\s\S]*?)\1/g;
 
 /**
  * 一行里所有行内代码的区间（左闭右开）。
- * 行内代码里的 `$$`、`#标签` 都不是语法，公式排版与标签排版都要跳过它们。
+ * 行内代码里的 `$$`、`#标签` 都不是语法，公式排版与标签排版都要跳过这些对象。
  */
 export function inlineCodeRanges(line: string): Array<[number, number]> {
 	const ranges: Array<[number, number]> = [];

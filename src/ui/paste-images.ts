@@ -6,7 +6,7 @@
  *
  * ## 分工
  *
- * 这里只放**纯函数**（挑出剪贴板里的图、拼要写进正文的文字），
+ * 本段代码只放**纯函数**（挑出剪贴板里的图、拼要写进正文的文字），
  * 写入磁盘与写正文在 `tasks.ts` 的 `ImageTasks.pasteImages` / 存图在 `image/transfer.ts`
  * 的 `importImageBytes`，事件接线在 `ui/paste-watch.ts`。
  */

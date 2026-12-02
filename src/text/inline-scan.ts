@@ -46,7 +46,7 @@ export function isSpaceChar(char: string): boolean {
  * 空白、尖括号、圆括号与方括号、中日韩标点、全角括号与引号。
  *
  * 中日韩**文字**照收：`https://a.com/中文English?x=1.2.2` 是作者写的地址，整体保住
- * （test/spacing.test.ts 钉着这一条）；中日韩**标点**一律不收 ——
+ * （test/spacing.test.ts 钉着这一项）；中日韩**标点**一律不收 ——
  * `见 https://a.com/b，然后` 里那个逗号是正文的，匹配进来会把后半句一起冻住。
  */
 const URI_TAIL_CHAR = String.raw`[^\s<>()\[\]（）【】〖〗《》〈〉「」『』〔〕“”‘’′″、。，；：！？…‥—～·]`;

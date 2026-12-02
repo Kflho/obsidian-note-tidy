@@ -39,7 +39,7 @@ export interface MenuInjectorOptions {
 	getSettings: () => ImageTransferSettings;
 	/** 这次右键的上下文；null = 不管，三个方法都原样放行 */
 	isArmed: () => ArmedMenu | null;
-	/** 菜单将要显示：把我们的项加进去（返回加进去的标题，用来把它们排到最前面） */
+	/** 菜单将要显示：把我们的项加进去（返回加进去的标题，用来把这些菜单排到最前面） */
 	onShow?: (menu: Menu, armed: ArmedMenu, detected: string[]) => string[] | void;
 	/** 上膛期间看到的菜单项（每次上膛重建一份） */
 	onDetected?: (scope: MenuScope, items: string[]) => void;
@@ -166,7 +166,7 @@ export function moveOwnItemsFirst(menu: Menu, ownTitles: string[], doc: Document
  * 这一轮上膛里"每份菜单里出现过哪些标题"（原型那层记的，**含被隐藏名单拦截的**）。
  *
  * 记它干什么：实例那层（`publish`）补读 DOM 时，**被 `addItem` 立即拦截的项压根不在 DOM 里**
- * （隐藏就是这么生效的），只读 DOM 就会漏掉它们；从 DOM 里移除的那些同理，摘之前也记一笔。
+ * （隐藏就是这么生效的），只读 DOM 就会漏掉这些对象；从 DOM 里移除的那些同理，摘之前也记一笔。
  * 漏掉一项 = 管理面板上少一个开关 = 用户关掉的项再也打不开（2026-09 的 bug：文件夹菜单的「删除」，
  * 用户原话"关掉的选项就不显示了，也就是永远打不开了"）。
  *
@@ -195,7 +195,7 @@ function rememberMenuTitle(menu: Menu, title: string): void {
  *
  * 在 `addItem` 那一刻过滤只对"我们接得到的那种方式"有效；而菜里的项有的是**在我们拿到它之前**
  * 就加好的（编辑器菜单尤其如此 —— 格式 / 段落设置那一批），拦不住。所以菜单显示之后
- * 再按标题把它们的 DOM 移除，用户就看不到了。
+ * 再按标题把这些对象的 DOM 移除，用户就看不到了。
  *
  * 移除的分隔线不处理：最多留一条分隔线，比误删原生项安全。
  */
@@ -226,7 +226,7 @@ export function removeHiddenItems(
  * （2026-09 的 bug：图片、文件夹菜单都有，唯独笔记菜单空着）。事件里拿到的是**实例**，
  * 在实例上接一层就与它是什么类无关了：
  *
- * - `addItem`：之后加进来的项都记下、也按名单过滤（事件之前就加好的项接不到，只能靠下面那条）；
+ * - `addItem`：之后加进来的项都记下、也按名单过滤（事件之前就加好的项接不到，只能靠下面那一项）；
  * - `showAtMouseEvent` / `showAtPosition`：确认"这份菜单真的显示了"，从菜单 DOM 里补读一遍项目、
  *   把隐藏名单里的项移除，并把我们自己的项挪到最前面。
  *
@@ -282,7 +282,7 @@ export function observeMenuInstance(
 	const publish = (doc: Document | null): void => {
 		// 事件之前就加好的项枚举不到，从菜单 DOM 里补读；顺序按用户看到的来（DOM 顺序优先）。
 		// 被隐藏名单拦截 / 移除的项 DOM 里没有，从"这一轮记下的标题"里补回来 ——
-		// 少了它们，面板上就再也找不到那个开关（见 seenMenuItemTitles）。
+		// 少了这些对象，面板上就再也找不到那个开关（见 seenMenuItemTitles）。
 		const fromDom = [...readMenuTitles(menu, doc), ...seenMenuItemTitles(menu)]
 			.filter(title => !isOwnTitle(title))
 			.filter((title, index, all) => all.indexOf(title) === index);
@@ -332,7 +332,7 @@ export function installMenuInjector(menuClass: typeof Menu, options: MenuInjecto
 	/** 上膛编号：每次新上膛 +1，用来判断菜单身上的记号是不是这一次的 */
 	let armId = 0;
 	/**
-	 * 这一轮里**每份菜单各自**记一份清单；只有"真的要显示的那份"才算数。
+	 * 这一轮里**每份菜单各自**记一份清单；只有"真的要显示的那份清单"才算数。
 	 *
 	 * 不能只处理"第一份菜单"：Obsidian 的编辑器菜单带二级菜单（格式 / 块类型那一套：
 	 * 正文、1 级标题…、引用、任务列表、表格、脚注、标注），而二级菜单可能比主菜单**先**建 ——
@@ -372,7 +372,7 @@ export function installMenuInjector(menuClass: typeof Menu, options: MenuInjecto
 		removeHiddenItems(menu, scope, parseHiddenItems(options.getSettings().menuHiddenItems), ownTitles, doc);
 	};
 
-	/** 把我们的项加进这份菜单（只加一次，且只加在"真要显示的那份"里）；返回加进去的标题 */
+	/** 把我们的项加进这份菜单（只加一次，且只加在"真要显示的那份菜单"里）；返回加进去的标题 */
 	const surface = (menu: MarkedMenu, id: number | undefined): string[] => {
 		if (id === undefined || id !== armId || surfaced) return [];
 		const armed = currentArmed;
@@ -410,7 +410,7 @@ export function installMenuInjector(menuClass: typeof Menu, options: MenuInjecto
 
 		const title = probeMenuItemTitle(builder);
 		if (title !== null) {
-			// 记在菜单身上（含等一下会被名单拦截的那些）：实例那层补读 DOM 时要把它们并回来
+			// 记在菜单身上（含等一下会被名单拦截的那些）：实例那层补读 DOM 时要把这些菜单并回来
 			rememberMenuTitle(menu, title);
 			const list = buffers.get(menu);
 			if (list) list.push(title);

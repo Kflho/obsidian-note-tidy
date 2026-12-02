@@ -19,7 +19,7 @@ import { editorImagePicks, markdownViewFor } from './image-menu';
  * 交给 Obsidian 自己复制更合适；所以要求按下的位置在 CodeMirror 编辑器里（`.cm-editor`）。
  *
  * 取图规则与命令面板 / 右键菜单**共用同一份** `editorImagePicks`：选区里有图片就取选区里的，
- * 没有选区（光标停在图片链接上）就取光标处那一条。
+ * 没有选区（光标停在图片链接上）就取光标处那一项。
  * 选区里除了图片还有文字时，文字也一起进剪贴板（粘贴到 QQ / 微信 后是图文混排，见 `rich-copy.ts`）——
  * 这本来也正是用户按 Ctrl+C 想要的：选了什么就复制什么。
  */

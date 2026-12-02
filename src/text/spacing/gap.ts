@@ -108,8 +108,8 @@ function defersToWrapper(piece: Piece): boolean {
 /**
  * 识别不出来的邻居：`other` 里没有自己规则的杂项（希腊字母 `ε`、`*`、`%`、`[`、`\` …）。
  *
- * 这些既不是中文也不是支持的符号，规则不敢替它们做主 —— 删空格会把
- * `(ε_r, ε_a)`、`test_XX_<被测函数>. m` 这类写法拆坏，所以遇到它们"不动"。
+ * 这些既不是中文也不是支持的符号，规则不敢替这些规则做主 —— 删空格会把
+ * `(ε_r, ε_a)`、`test_XX_<被测函数>. m` 这类写法拆坏，所以遇到这些函数"不动"。
  */
 function isUnknownPiece(piece: Piece): boolean {
 	return piece.kind === 'other' && piece.rule === undefined && !isSymbolChar(piece.text);

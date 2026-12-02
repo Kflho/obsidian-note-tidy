@@ -83,9 +83,9 @@ function sharedPrefix(a: string, b: string): string {
 }
 
 /**
- * 这一段**自己**各行共有的行首缩进（纯空白）。
+ * 这一部分**自己**各行共有的行首缩进（纯空白）。
  *
- * 两处用得上：选区（缩进常常已经包含在选区里，那就按它自己这一层来）与排版结果
+ * 两处用得上：选区（缩进常常已经包含在选区里，那就按自身这一层来）与排版结果
  * （整块自己的那一层，见 `placeBlockAt`）。各行不一致（例如只有第一行带缩进）时返回 ''。
  */
 export function commonIndent(text: string): string {
@@ -99,10 +99,10 @@ export function commonIndent(text: string): string {
 }
 
 export interface RangeIndent {
-	/** 要加到这一段每一行前面的前缀；`''` = 不缩进（整块顶格） */
+	/** 要加到这一部分每一行前面的前缀；`''` = 不缩进（整块顶格） */
 	prefix: string;
 	/**
-	 * 这一段原本的缩进（决定 `prefix` 的那一层）。
+	 * 这一部分原本的缩进（决定 `prefix` 的那一层）。
 	 * 排版**之前**要先用 `dedentBy` 把它从行首去掉：流水线不支持识这一层，
 	 * 留着它就会与"消息正文缩进"叠在一起（见 `dedentBy` 的说明）。
 	 */
@@ -112,18 +112,18 @@ export interface RangeIndent {
 }
 
 /**
- * 算出 `[from, to)` 这一段该用的缩进前缀，以及替换范围该从哪儿开始。
+ * 算出 `[from, to)` 这一部分该用的缩进前缀，以及替换范围该从哪儿开始。
  *
  * @param document 编辑器里的整篇内容（偏移按它算）
- * @param from 这一段在文档里的起点（粘贴起点 / 选区起点）
- * @param to 这一段的终点（粘贴后的光标处 / 选区终点）
+ * @param from 这一部分在文档里的起点（粘贴起点 / 选区起点）
+ * @param to 这一部分的终点（粘贴后的光标处 / 选区终点）
  */
 export function resolveRangeIndent(document: string, from: number, to: number): RangeIndent {
 	const start = Math.max(0, Math.min(from, document.length));
 	const end = Math.max(start, Math.min(to, document.length));
 	if (end <= start) return { prefix: '', baseIndent: '', from: start };
 
-	// 这一段自己已有的缩进（选区常见：缩进已经在选区里）
+	// 这一部分自己已有的缩进（选区常见：缩进已经在选区里）
 	const own = commonIndent(document.substring(start, end));
 
 	const lineStart = document.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
@@ -131,7 +131,7 @@ export function resolveRangeIndent(document: string, from: number, to: number): 
 
 	// 光标前已经有正文 / 列表符号：取不到结构前缀，保持顶格
 	if (structural === null) return { prefix: own, baseIndent: own, from: start };
-	// 缩进已经在这一段里（选区）：按它自己那一层，别照光标位置重算
+	// 缩进已经在这一部分里（选区）：按自身那一层，别照光标位置重算
 	if (own !== '') return { prefix: own, baseIndent: own, from: lineStart };
 
 	// 缩进按光标所在层计算
@@ -139,7 +139,7 @@ export function resolveRangeIndent(document: string, from: number, to: number): 
 }
 
 /**
- * 把这一段原本那一层缩进从每行行首去掉 —— 排版**之前**做，让流水线看到的是"顶格的这一段"。
+ * 把这一部分原本那一层缩进从每行行首去掉 —— 排版**之前**做，让流水线看到的是"顶格的这部分文字"。
  *
  * ## 为什么必须在排版之前去掉
  *
@@ -158,7 +158,7 @@ export function dedentBy(text: string, baseIndent: string): string {
 		.join('\n');
 }
 
-/** 给这一段每一行加前缀；空行不加（免得留下只有空白的行） */
+/** 给这一部分每一行加前缀；空行不加（免得留下只有空白的行） */
 export function applyIndentPrefix(text: string, prefix: string): string {
 	if (prefix === '' || text === '') return text;
 	return text.split('\n').map(line => (line.trim() === '' ? line : prefix + line)).join('\n');
@@ -183,7 +183,7 @@ export function placeBlockAt(text: string, prefix: string): string {
  * 整块**平移到** `prefix` 这一层：先去掉**首行行首那一整截前缀**（空白 + `>` 链），再给每一行加前缀。
  *
  * 与 `placeBlockAt` 只差一处：去掉的是**首行**的前缀，不是"各行共有的那一层"。
- * 粘贴进来的这一段正好是"首行在光标那一列、其余行顶格"：它前面那截前缀在段外，
+ * 粘贴进来的这一部分正好是"首行在光标那一列、其余行顶格"：它前面那截前缀在段外，
  * 段内各行共有的缩进是空串 —— 用 `placeBlockAt` 的话一个字符都不会去掉，首行会被加出两层。
  * 而首行那一截表示该范围的当前缩进层；按它去掉，再按光标所在层加上，就放到正确位置。
  *
@@ -194,7 +194,7 @@ export function placeBlockAt(text: string, prefix: string): string {
  *
  * **幂等**：重复执行结果一样（第二次的首行前缀就是 `prefix`，去掉再加回来还是它）。
  *
- * @param prefix 目标那一层的前缀；空串 = 这一段不动
+ * @param prefix 目标那一层的前缀；空串 = 这一部分不动
  */
 export function shiftBlockTo(text: string, prefix: string): string {
 	if (prefix === '' || text === '') return text;
@@ -206,8 +206,8 @@ export function shiftBlockTo(text: string, prefix: string): string {
  * 接缝处理：把排版结果**首尾的换行数**还原成原文的换行结构。
  *
  * 排版流水线给聊天记录收尾时总会补一个换行，写回编辑器时与后面的内容一拼就多出一个空行
- * （粘贴块与下文之间凭空多一行）。粘贴进来的这一段本来有没有换行、有几个，
- * 由原文说了算 —— 排版只改中间的内容，不改变这一段与上下文的接缝。
+ * （粘贴块与下文之间凭空多一行）。粘贴进来的这一部分本来有没有换行、有几个，
+ * 由原文说了算 —— 排版只改中间的内容，不改变这一部分与上下文的接缝。
  */
 export function keepEdgeNewlines(original: string, formatted: string): string {
 	if (formatted === '') return formatted;

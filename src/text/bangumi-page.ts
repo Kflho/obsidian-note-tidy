@@ -166,7 +166,7 @@ export function htmlToMarkdown(html: string): string {
 		.trim();
 }
 
-/** 从页面里取标题（`<h1>` 里 `<br />` 之后这一段；没有就拿 h1 全文） */
+/** 从页面里取标题（`<h1>` 里 `<br />` 之后这一部分；没有就拿 h1 全文） */
 function extractTitle(html: string): string {
 	const matched = html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
 	if (!matched) return '';
@@ -312,7 +312,7 @@ export function extractBangumiPageUrls(html: string, currentUrl: string): string
  * 从已下载的讨论页 HTML 里取出所有楼层（主楼层 + 子回复，按页面顺序）。
  *
  * 贴贴计数在页面里是 `div.likes_grid` 加一段页面脚本（`data_likes_list`），
- * 这里根本不去读它 —— 网页导入这条处理路径从源头就没有"贴贴"。
+ * 本段代码根本不去读它 —— 网页导入这条处理路径从源头就没有"贴贴"。
  */
 export function parseBangumiPage(html: string): BangumiPage {
 	const normalized = html.replace(/\r\n?/g, '\n');

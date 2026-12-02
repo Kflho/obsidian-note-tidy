@@ -25,7 +25,7 @@
  * 含 `%` 注释的公式整体跳过；行内公式里出现 `\\` 时跳过（免得把正文行截断）。
  *
  * 表格行按**单元格**看（与标签排版同一个口径）：一个单元格里的 `$…$` 照常排版，
- * 但一对 `$` 不许跨过 `|`。少了这条，作者把 `$f` 少打一个 `$` 时（`| 超时空要塞$f    | 3$ |`），
+ * 但一对 `$` 不许跨过 `|`。少了这一项，作者把 `$f` 少打一个 `$` 时（`| 超时空要塞$f    | 3$ |`），
  * 配出来的"公式"会把单元格之间的填充空格当作公式内容压掉，整行对齐就散了 ——
  * 表格里的空格是对齐用的，空格排版与列表序号早就把表格当保护区处理。
  */
@@ -67,7 +67,7 @@ interface Token {
 /**
  * 只产生间距、不接受参数的命令。
  *
- * 它们后面直接粘上字母时（`\quadA`），LaTeX 会把整串当成一个命令名 ——
+ * 这些命令后面直接粘上字母时（`\quadA`），LaTeX 会把整串当成一个命令名 ——
  * `\quadA` 是未定义命令，公式直接报错。这是漏了分隔符，得拆开。
  * 按长度倒序排，保证 `\qquad` 先于 `\quad` 匹配。
  */
@@ -138,7 +138,7 @@ const TEXT_COMMANDS = new Set([
 
 /**
  * 自带花括号参数的关系符命令：命令与它的参数之间贴紧（`\pmod{n}` 而不是 `\pmod {n}`）。
- * 普通关系符（`=`、`\le`）不在此列 —— 它们左右都该空一格。
+ * 普通关系符（`=`、`\le`）不在此列 —— 这些对象左右都该空一格。
  */
 const ARGUMENT_RELATION_COMMANDS = new Set(['overset', 'underset', 'stackrel', 'pmod']);
 
@@ -325,7 +325,7 @@ const FULL_WIDTH_RE = /[\u3000-\u303f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf9
  *
  * 文档里的公式就是这么写的（`\text{i 为奇数}`），而 `Λ或等价地A` 这种裸写会让中文进入数学模式，
  * 字形与间距都跟正文不一致，也不算"公式和符号都用 latex 语法打"（代码格式 4）。
- * 已经写在 `\text{…}` / `\operatorname{…}` 里的中文不会被再包一层（它们是 verbatim token）。
+ * 已经写在 `\text{…}` / `\operatorname{…}` 里的中文不会被再包一层（这些包是 verbatim token）。
  */
 function wrapMathText(tokens: Token[]): Token[] {
 	const out: Token[] = [];
@@ -411,7 +411,7 @@ function separator(previous: Item | null, next: Item): string {
 	if (next.kind === 'open' && previous.command !== undefined
 		&& ARGUMENT_RELATION_COMMANDS.has(previous.command)) return '';
 
-	// 一元符号：与参数贴紧；它自己前面留不留空格，由上一个 token 的规则决定
+	// 一元符号：与参数贴紧；自身前面留不留空格，由上一个 token 的规则决定
 	if (next.kind === 'unary') {
 		return previous.kind === 'rel' || previous.kind === 'punct' || previous.kind === 'amp' ? ' ' : '';
 	}

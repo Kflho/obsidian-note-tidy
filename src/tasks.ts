@@ -108,9 +108,9 @@ export interface TaskActions {	/** 转换外部绝对路径图片（逐篇，单
 	pasteAsChatLog(file: TFile, editor: Editor): Promise<void>;
 	/** 从 Bangumi 讨论页网址导入：抓网页、排版、插到当前光标（命令面板入口） */
 	importBangumiTopic(): Promise<void>;
-	/** 粘贴自动修复：处理刚粘进来的这一段 `[start, 光标处)`（导入外部图片 / 排版 / 套用默认尺寸三项，各自受对应开关控制） */
+	/** 粘贴自动修复：处理刚粘进来的这一部分 `[start, 光标处)`（导入外部图片 / 排版 / 套用默认尺寸三项，各自受对应开关控制） */
 	fixPastedRange(file: TFile, editor: Editor, start: number): Promise<boolean>;
-	/** 粘贴进来的这一段里的图片按默认尺寸加上 `|宽x高`（只改这一段，不写盘） */
+	/** 粘贴进来的这一部分里的图片按默认尺寸加上 `|宽x高`（只改这一部分，不写盘） */
 	sizePastedRange(editor: Editor, start: number): Promise<boolean>;
 	/** 粘贴图片由本插件接管：存图（一张一张、名字不重复、转成目标格式）+ 把文字与链接写进正文 */
 	pasteImages(
@@ -164,7 +164,7 @@ interface DocumentUsage {
  * （源文件留在原地），只有本笔记用就直接移入（不留无人管理的重复图片）。
  *
  * 与「整理图片」那一步的引用计数**故意不同**：那边数的是"被引用了几次"（同目录查重时决定留哪张），
- * 这里数的是"有几篇文档在引用"，所以按**文档**去重 —— 一篇笔记里引同一张图三次仍然只算一篇。
+ * 本段代码数的是"有几篇文档在引用"，所以按**文档**去重 —— 一篇笔记里引同一张图三次仍然只算一篇。
  * 读不出来的文档当作"它引用了一切"（`complete: false`）：读不到就不能断言没人用。
  */
 async function countDocumentUsages(app: App): Promise<DocumentUsage> {
@@ -375,7 +375,7 @@ export class ImageTasks implements TaskActions {
 	/**
 	 * 把全库"不是目标格式"的图片转换为目标格式（命令面板入口）。
 	 *
-	 * 需要有这条：仓库里早年累积的 png/jpg 得统一成 webp（省空间、Obsidian 原生支持），
+	 * 需要有这一项：仓库里早年累积的 png/jpg 得统一成 webp（省空间、Obsidian 原生支持），
 	 * 一张一张手动转不现实。转码用插件自带的编码器（`image/convert.ts`），不依赖别的插件。
 	 *
 	 * 想先在一篇笔记上试，用 `convertNoteImages`（范围小、看得清效果）。
@@ -593,9 +593,9 @@ export class ImageTasks implements TaskActions {
 			.filter((file): file is TFile => file instanceof TFile);
 		const megabytes = dropFiles.reduce((sum, file) => sum + file.stat.size, 0) / (1024 * 1024);
 
-		// 格式转换这一段的准备：开关关闭、目标格式读不出来、pngquant 找不到时整步跳过，
+		// 格式转换这一部分的准备：开关关闭、目标格式读不出来、pngquant 找不到时整步跳过，
 		// 其余两步照常（整理图片不能因为一个设置或一个外部程序就什么都不做）。
-		// 待转清单要先排除马上会被合并掉的重复图片：它们在第 ② 步就移入回收站，
+		// 待转清单要先排除马上会被合并掉的重复图片：这些图片在第 ② 步就移入回收站，
 		// 再读取只会得到一次失败，影响结果中的数字。
 		const dropPaths = new Set(dropFiles.map(file => file.path));
 		let ready = settings.tidyConvertFormat === false ? null : this.readConversion();
@@ -1313,9 +1313,9 @@ export class ImageTasks implements TaskActions {
 	/**
 	 * 只排版**选中的那段内容**：转换选区里的外部图片 + 修复排版，笔记其余部分一个字符不动。
 	 *
-	 * 需要有这条：整篇排版绕不开一个取舍 —— 一条消息的正文到哪儿结束。
+	 * 需要有这一项：整篇排版绕不开一个取舍 —— 一条消息的正文到哪儿结束。
 	 * 作者自己接在消息下面写的行（`06集` 这类小标题、自己插的图）与消息正文之间
-	 * 没有空行时，整篇排版只能把它们算作正文（改不了，猜不出来）。
+	 * 没有空行时，整篇排版只能把这些对象算作正文（改不了，猜不出来）。
 	 * 选中一段再排版就没有这个歧义：**选中的是什么就排什么**。
 	 *
 	 * 排版结果用 `editor.replaceRange` 写回编辑器，因此**不写入磁盘**，

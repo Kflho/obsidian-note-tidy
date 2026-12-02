@@ -19,7 +19,7 @@
  *
  * - `done`：有实现，行为与规范一致；
  * - `partial`：实现了，但有已知偏差（`note` 里写明差在哪）；
- * - `spec-only`：规范里有这一条，代码里没有对应实现（`note` 里写明现状）。
+ * - `spec-only`：规范里有这一项，代码里没有对应实现（`note` 里写明现状）。
  *
  * `bin/reference_docs/规则登记表.md` 由本文件生成（`node test/run-tests.mjs --update-rules-doc`）。
  *

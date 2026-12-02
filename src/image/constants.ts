@@ -3,7 +3,7 @@
  *
  * ## 为什么有两套扩展名表，且不能合并
  *
- * 它们是两个不同的问题，答案本来就不一样：
+ * 这些对象是两个不同的问题，答案本来就不一样：
  * - **本模块的 `MANAGED_IMAGE_EXT_RE`**：插件会**导入 / 重命名**的位图格式，
  *   由 `MANAGED_IMAGE_EXTENSIONS` 生成 —— 只有这一处清单，加新格式改一行就够；
  * - **`links.ts` 的 `IMAGE_EXT_RE`**：判定「这个链接指向的是不是图片」，比上面宽
@@ -16,7 +16,7 @@
 /** 插件会导入 / 重命名的位图格式（小写，不含点） */
 export const MANAGED_IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'heic'] as const;
 
-/** 上面那份清单拼成的扩展名分支，由下面两个正则表达式共用 */
+/** 前面那份清单拼成的扩展名分支，由下面两个正则表达式共用 */
 const EXT_ALTERNATION = MANAGED_IMAGE_EXTENSIONS.join('|');
 
 /** 链接末尾是不是受管的图片扩展名（大小写不敏感） */

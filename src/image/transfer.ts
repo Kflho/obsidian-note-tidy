@@ -15,7 +15,7 @@ import type { ImageNamingSettings } from './naming';
  *
  * 笔记里的 `![说明](file:///D:/图.png)` 这类链接指向磁盘上的绝对路径：
  * Obsidian 在别的机器 / 别的盘符下读不到它，图片等于丢了。
- * 这里把文件**复制**进仓库的附件夹，再把链接换成内部双链 `![[新名字]]`。
+ * 本段代码把文件**复制**进仓库的附件夹，再把链接换成内部双链 `![[新名字]]`。
  */
 
 /** 导入功能需要的设置项（结构子集，避免依赖 settings/） */
@@ -35,7 +35,7 @@ export interface TransferSettings extends AttachmentLocationSettings, ImageNamin
  * 把**一张已经在内存里**的图片存进附件夹：起名（按最终扩展名）→ 转格式 → 写入磁盘。
  *
  * 两条路共用：正文里的 `file:///…` 导入（`transferImagesInText`）与「粘贴图片」
- * （`tasks.importPastedImages`）。名字怎么起、要不要转格式、批次里怎么预留，只有这一份。
+ * （`tasks.importPastedImages`）。名字怎么起、要不要转格式、批次里怎么预留，只有这份内容。
  *
  * @param reservedPaths 批次内已预留的完整路径（整库处理时跨笔记共用）
  * @param reservedBasenames 仓库级 basename 注册表（整库处理时跨笔记共用）
@@ -55,7 +55,7 @@ export async function importImageBytes(
 	const ext = rawExt.length > 10 || /[\\/:*?"<>|\s]/.test(rawExt) ? '' : rawExt;
 	const now = window.moment();
 	// 这张图最终会是什么格式：**名字按最终扩展名生成**（`generateUniqueTargetPath` 只处理
-	// "文件最终会有的名字"，重名时它自己会往后推一秒）。按源扩展名生成会出这种事：同一批里的
+	// "文件最终会有的名字"，重名时自身会往后推一秒）。按源扩展名生成会出这种事：同一批里的
 	// png 与 jpg 在同一秒生成，两个名字各自"没被占"，可两张最终都叫 `xxx.webp`
 	// （2026-09 用户报告的"粘贴多张图只有第一张转了 webp"）。
 	const planned = plannedExtension(formatImageName(settings.imageNamePreset, ext, now), plan);
@@ -182,7 +182,7 @@ export async function transferImagesInText(
 }
 
 /**
- * 远程图片导入：Bangumi 网页里的正文图片是 `https://…jpg`，聊天记录那条
+ * 远程图片导入：Bangumi 网页里的正文图片是 `https://…jpg`，聊天记录那一项
  * `transferImagesInText` 只处理 `file:///…` / 盘符路径，所以这里补一条**只给网页导入用**的入口。
  *
  * 不把这个逻辑放进 `transferImagesInText`：那种方式会在整库排版 / 粘贴时执行，

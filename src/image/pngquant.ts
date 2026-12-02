@@ -6,7 +6,7 @@ import { existsSync } from 'fs';
  *
  * ## 从哪儿找它
  *
- * 设置里填了就用用户那份（完整路径，或者命令名）；**留空＝按系统里装的那份找**：
+ * 设置里填了就用用户那份设置（完整路径，或者命令名）；**留空＝按系统里装的那份找**：
  * 先在 `PATH` 里找 `pngquant`（Windows 上 Node 会自己补 `.exe`），再退到几个常见安装位置
  * （见 `pngquantCandidates`）—— 后者是给"刚装完、Obsidian 还没重启、进程的 PATH 还是旧的"
  * 这种情况保底的。都找不到时这一档整步不做（图片保持原样），命令那边会提示去装或去填路径。
@@ -37,7 +37,7 @@ import { existsSync } from 'fs';
 
 /** pngquant 这一步的配置：可执行文件路径 + 质量档（`65-80`） */
 export interface PngquantSettings {
-	/** 用户填的路径；**留空＝用系统里装的那份**（见 `pngquantCandidates`） */
+	/** 用户填的路径；**留空＝用系统里装的那份内容**（见 `pngquantCandidates`） */
 	path: string;
 	quality: string;
 }
@@ -48,7 +48,7 @@ const PROBE_TIMEOUT_MS = 5000;
 /** 设置里留空时先按这个命令名找（交给系统按 `PATH` 解析，Windows 上会补 `.exe`） */
 export const PNGQUANT_COMMAND = 'pngquant';
 
-/** 一次探测的结果：真正能用的那个可执行文件 + 它自己报告的版本 */
+/** 一次探测的结果：真正能用的那个可执行文件 + 自身报告的版本 */
 export interface PngquantProbeResult {
 	path: string;
 	version: string;
@@ -70,7 +70,7 @@ export const DEFAULT_PNGQUANT_QUALITY = '65-80';
  *
  * 第一条是裸命令名（交给系统按 `PATH` 找，最"正统"：用户装在哪就用哪）。
  * 后面几条是常见安装位置 —— **只在文件真的存在时才列出来**，为的是"刚装完 pngquant、
- * Obsidian 还没重启、进程里那份 PATH 还是旧的"这种情况：不重启也能用上。
+ * Obsidian 还没重启、进程里那份内容 PATH 还是旧的"这种情况：不重启也能用上。
  *
  * @param configured 设置里填的路径（非空时只用它，不再猜）
  * @param platform `process.platform`（测试里直接给值）
@@ -142,7 +142,7 @@ export async function probePngquant(configured = ''): Promise<PngquantProbeResul
 	return result;
 }
 
-/** `设置里的路径` → 探测到的实际可执行文件（`''` 表示"系统里那份"） */
+/** `设置里的路径` → 探测到的实际可执行文件（`''` 表示"系统里那份文件"） */
 const resolvedExecutables = new Map<string, string>();
 
 /** 已经警告过的可执行文件：一批图共用一句提示，别每张刷一条 */
@@ -164,7 +164,7 @@ export function resolvePngquantExecutable(configured: string): string {
  * @returns 压缩后的 PNG 字节；找不到可执行文件 / 非零退出 / 输出为空 / 输出不是 PNG 时 `null`
  */
 export const runPngquant: PngquantRunner = async (settings, bytes, args) => {
-	// 填了路径就用填的；留空＝用系统里那份（探测过就用探测到的，没探测过先按裸命令名交给 PATH）
+	// 填了路径就用填的；留空＝用系统里那份命令（探测过就用探测到的，没探测过先按裸命令名交给 PATH）
 	const executable = resolvePngquantExecutable(settings.path);
 	if (executable === '') return null;
 

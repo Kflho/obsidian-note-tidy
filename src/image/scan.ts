@@ -159,7 +159,7 @@ export function findImageRefAt(refs: ImageRef[], offset: number): ImageRef | nul
 
 /**
  * 这一次该复制哪几张图：**选区里有图片就复制选区里的**（批量复制），
- * 否则退回到光标处那一条（右键点在图片上、或光标停在图片链接里）。
+ * 否则退回到光标处那一项（右键点在图片上、或光标停在图片链接里）。
  */
 export function pickImageRefs(text: string, cursorOffset: number, selection: { from: number; to: number } | null): ImageRef[] {
 	if (selection && selection.to > selection.from) {

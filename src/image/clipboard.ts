@@ -113,7 +113,7 @@ export interface ClipboardCommand {
 }
 
 /**
- * 图文混排那一份：选区里既有文字又有图片时，除文件列表外再写这两种格式。
+ * 图文混排那一份文件：选区里既有文字又有图片时，除文件列表外再写这两种格式。
  *
  * 只给"能解析富文本"的程序看（QQ / 微信 / 企业微信 / Word）；
  * 顺序上 HTML 排在最前面（见脚本里的注释）。
@@ -148,7 +148,7 @@ export function encodePath(filePath: string): string {
  *
  * @param paths 要放进剪贴板的文件（绝对路径），至少一个
  * @param bitmapPath 同时作为位图放进剪贴板的那张图；`null` 表示不放（多张时没法只放一张）
- * @param rich 图文混排那份；给了它就不放位图 —— 剪贴板里只要有 CF_BITMAP，
+ * @param rich 图文混排那份内容；给了它就不放位图 —— 剪贴板里只要有 CF_BITMAP，
  *             微信 / 企业微信 就不再解析 HTML，粘贴后只剩一张图
  */
 export function buildClipboardPayload(
@@ -418,7 +418,7 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
  * @param paths 图片的磁盘绝对路径
  * @param bitmapPath 同时作为位图放进剪贴板的那张图（只有一张时给，多张给 null）
  * @param platform 目标平台（默认当前平台）
- * @param rich 图文混排那份（选区里还有文字时给）；给了它就不放位图，见 `clipboardWorkerScript`
+ * @param rich 图文混排那份内容（选区里还有文字时给）；给了它就不放位图，见 `clipboardWorkerScript`
  * @throws 系统不支持、或系统命令执行失败时抛错（调用方负责提示）
  */
 export function copyImageFiles(
@@ -437,7 +437,7 @@ export function copyImageFiles(
  * 插件加载后先在后台空执行一次工作脚本。
  *
  * 系统对**新脚本内容**的判定要 10 秒（见文件头），而那笔账不该算在用户第一次复制头上：
- * 这里先执行一次，把"这份字节已经判过"的结论放进系统缓存里。失败无所谓 —— 复制时还会再执行。
+ * 本段代码先执行一次，把"这份字节已经判过"的结论放进系统缓存里。失败无所谓 —— 复制时还会再执行。
  */
 export function prewarmClipboard(platform: string = process.platform): Promise<void> {
 	if (platform !== 'win32') return Promise.resolve();

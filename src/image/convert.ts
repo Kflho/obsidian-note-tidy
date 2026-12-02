@@ -92,7 +92,7 @@ export function targetExtension(format: string): string | null {
  * 手改过 data.json、老版本留下的 `preset` / `avif` 都在这里被挡下 —— 宁可什么都不转，
  * 也不猜一个格式下手。四个调用方（导入 / 粘贴 / 两条命令 / 整理图片）共用这一份收敛。
  *
- * `pngquant` 这一档**路径可以留空**：留空＝用系统里装的那份（`PATH` 里的 `pngquant`，
+ * `pngquant` 这一档**路径可以留空**：留空＝用系统里装的那份内容（`PATH` 里的 `pngquant`，
  * 或几个常见安装位置，见 `pngquantCandidates`）。真执行之前由调用方先探一次
  * （`probePngquant`），没探到就整步不做并提示用户 —— 这里不拦，免得"设置里空着、
  * 但系统里明明装了"这种最常见的用法被挡在门外。
@@ -336,8 +336,8 @@ export async function convertImageBytes(
 
 	const targetPath = vaultPathFor(input.folder ?? '', targetName);
 	// 重名就放弃：宁可按原格式留着，也不覆盖仓库里已有的文件。
-	// 例外：**要转的就是它自己**（pngquant 原地压 PNG，`a.png` → `a.png`）—— 那时目标路径
-	// 当然"已经存在"，正是我们要覆盖的那一份（`convertVaultImage` 会把 `selfPath` 传进来）
+	// 例外：**要转的就是自身**（pngquant 原地压 PNG，`a.png` → `a.png`）—— 那时目标路径
+	// 当然"已经存在"，正是我们要覆盖的那份内容（`convertVaultImage` 会把 `selfPath` 传进来）
 	if (targetPath !== input.selfPath && app.vault.getAbstractFileByPath(targetPath)) return null;
 
 	// PNGQUANT 这个处理路径不画 canvas：pngquant 直接读取 PNG 字节、吐压缩后的 PNG
@@ -383,7 +383,7 @@ export async function convertVaultImage(
 			name: file.name,
 			bytes: await app.vault.readBinary(file),
 			folder: file.parent?.path ?? '',
-			// 要转的是它自己：pngquant 原地压 PNG 时"目标路径已存在"是正常的
+			// 要转的是自身：pngquant 原地压 PNG 时"目标路径已存在"是正常的
 			selfPath: file.path,
 		},
 		plan,

@@ -133,7 +133,7 @@ function offsetOf(editor: Editor, which: 'from' | 'to'): number {
  * 把剪贴板里的图片读成字节再交给任务层（`ImageTasks.pasteImages`）。
  *
  * 读不出来的图片只记录日志并跳过，其余图片照常处理（与导入流程一致）。
- * 这里**不 await**（事件处理器是同步的），但保证顺序：一张一张读、读完整批再写正文。
+ * 本段代码**不 await**（事件处理器是同步的），但保证顺序：一张一张读、读完整批再写正文。
  */
 async function pasteImagesFromClipboard(
 	actions: TaskActions,
@@ -295,7 +295,7 @@ export function registerPasteAutoFix(
 		}
 
 		// 其他插件已接管这次粘贴：不重复保存图片（会存两份）。一次粘贴多张时给出提示：
-		// 其他插件的实现会因重名丢图，关闭它的开关在它自己的设置里；单张不会重名，不必提示。
+		// 其他插件的实现会因重名丢图，关闭它的开关在自身的设置里；单张不会重名，不必提示。
 		if (takeover && evt.defaultPrevented && clipboardImages.length > 1) {
 			takeoverHint.maybeShow();
 		}

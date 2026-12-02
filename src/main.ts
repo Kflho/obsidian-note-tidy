@@ -18,7 +18,7 @@ import { selectionCountExtension } from './ui/selection-status';
  * 插件入口：只管生命周期与装配。
  *
  * 排版流水线、图片功能的实现都在各自模块里（见 CLAUDE.md 的源码结构）；
- * 这里只做三件事：读设置、把各部件接起来、注册命令与右键菜单。
+ * 本段代码只做三件事：读设置、把各部件接起来、注册命令与右键菜单。
  */
 export default class ImageTransferPlugin extends Plugin {
 	settings!: ImageTransferSettings;

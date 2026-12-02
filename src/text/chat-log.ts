@@ -30,7 +30,7 @@ export interface ChatLogOptions {
 	/**
 	 * 相邻消息之间是否留空行（**总开关**，与头部信息开不开无关）：
 	 * - 关（默认）：消息紧挨着，**源文里带的空行也去掉**（QQ / 微信 复制出来的记录常在消息之间带空行，
-	 *   而它们本来就由头部或缩进分开）；
+	 *   而这些对象本来就由头部或缩进分开）；
 	 * - 开：相邻消息之间恰好留一行（源文里空了几行也只留一行）。
 	 *
 	 * 中间夹着作者自己的正文时不算"相邻消息"，该处空白原样保留。
@@ -408,7 +408,7 @@ export function looksLikeChatLog(text: string): boolean {
  * 图片与文字处在同一行时，把图片单独放到一行。
  *
  * QQ / 微信 的图文消息在剪贴板 HTML 里把 `<img>` 写在文字中间，粘进 Obsidian 之后
- * 这一段是 `![[图.png]]正文` 或 `文字![[图.png]]`，渲染出来图片与文字连在一起。
+ * 这一部分是 `![[图.png]]正文` 或 `文字![[图.png]]`，渲染出来图片与文字连在一起。
  * 排版后图片单独占一行：图片前面的文字留在原行，图片后面的文字移到下一行。
  *
  * 「图文消息中图片的位置」只决定图片排在文字上方还是下方，图片单独占一行不受这个设置控制：
@@ -745,7 +745,7 @@ export function formatChatLog(
 	const blocks: OutputBlock[] = [];
 	/** 正在拼装的消息块（头部 + 正文）；拼完由 flushMessage 并入 blocks */
 	let currentMessage = '';
-	/** 上面那块消息的正文部分（`currentMessage` 去掉头部行），合并同一人的消息时用 */
+	/** 前面那块消息的正文部分（`currentMessage` 去掉头部行），合并同一人的消息时用 */
 	let currentBody = '';
 	let currentKey: number | null = null;
 	let currentHasDate = false;
@@ -926,7 +926,7 @@ export function formatChatLog(
 			// 末条消息：正文一直取到文末（遇到空行就停在空行前）—— 与其它消息**同一条规矩**：
 			// 正文只在空行处结束。
 			//
-			// 这里原先是"只取到第一个换行"，续行以顶格的原文留在消息外面。可末条消息的正文本来就
+			// 本段代码原先是"只取到第一个换行"，续行以顶格的原文留在消息外面。可末条消息的正文本来就
 			// 常常不止一行（"两张图一行 + 一段话"、"多行正文"都是这个形状），于是第二行起
 			// **不带缩进**地留在消息外面 —— 2026-09 用户报告的"最后一句话没有正确缩进"。
 			// 当时那么写是为了"防止跳过同行的文字"（时间戳后面直接跟正文时不要整条丢掉），
@@ -954,7 +954,7 @@ export function formatChatLog(
 			if (imageOrder !== 'keep') {
 				lines = reorderImages(lines, imageOrder);
 			}
-			// 正文单独留一份（带缩进、带结尾换行）：合并同一人的消息时直接接这一段，
+			// 正文单独留一份（带缩进、带结尾换行）：合并同一人的消息时直接接这一部分，
 			// 不靠"切掉 text 的第一行"去猜头部（头部可能被关掉，见 OutputBlock.body）
 			const bodyText = lines.map(line => `${options.indent}${line}`).join('\n') + '\n';
 			currentBody += bodyText;
@@ -990,7 +990,7 @@ export function formatChatLog(
 	//
 	// 「消息之间插入空行」是总开关（与头部信息开不开无关）：
 	// - 关（默认）：两条相邻消息之间一个空行都不留 —— 源文里带的空行一并去掉，
-	//   它们本来就由头部或缩进分开，用户要的是"消息紧挨着"；
+	//   这些消息本来就由头部或缩进分开，用户要的是"消息紧挨着"；
 	// - 开：相邻消息之间恰好留一行（源文里空了几行也只留一行）。
 	//
 	// 中间夹着作者正文时不算"相邻消息"，该处空白原样保留；两条消息里只要有一条
@@ -1025,7 +1025,7 @@ export function formatChatLog(
 			continue;
 		}
 
-		// 两条消息相邻：关掉开关时它们至少要各占一行（源文里那点空白已经被丢掉），
+		// 两条消息相邻：关掉开关时这些消息至少要各占一行（源文里那点空白已经被丢掉），
 		// 打开时补一个空行 —— 两种情况都不会让上一条的正文与下一条的头部处在同一行。
 		if (previousWasMessage && !result.endsWith('\n')) result += '\n';
 		if (options.blankLineBetweenMessages && previousWasBody && block.hasBody) ensureBlankLine();

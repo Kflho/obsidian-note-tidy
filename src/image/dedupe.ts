@@ -86,7 +86,7 @@ export async function findIdenticalGroups(
 		try {
 			bytes = await readBytes(entry.path);
 		} catch (err) {
-			// 读不动就当它自己一组：宁可少合并，也不能拿没读到的文件去比
+			// 读不动就当自身一组：宁可少合并，也不能拿没读到的文件去比
 			console.error(`⚠️ 读取图片失败，跳过查重：${entry.path}`, err);
 			groups.push([entry]);
 			continue;
