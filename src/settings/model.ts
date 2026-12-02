@@ -233,7 +233,7 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	imageSizeHeight: '',
 	imageSizeOverwrite: true,
 	// 粘贴进来的图片同时套用默认尺寸（默认开）：粘贴的多半是聊天截图，尺寸统一了笔记才整齐；
-	// 只改刚粘的这一段，宽度留空 / 填错时整步不动，撤销一次即可回退
+	// 只改粘贴范围，宽度留空或填错时整步跳过，撤销一次即可回退
 	autoSetImageSizeOnPaste: true,
 	// 粘贴图片由本插件接管（默认开）：一次粘多张时别的插件会并发重名丢图，我们一张一张来
 	takeOverImagePaste: true,

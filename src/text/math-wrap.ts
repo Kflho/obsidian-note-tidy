@@ -347,7 +347,7 @@ function isPrefixOperator(atoms: Atom[], index: number): boolean {
 }
 
 /**
- * 这一段里有没有**紧贴的二元运算符**：运算符两侧没各留一格。
+ * 这段文字里有没有**紧贴的二元运算符**：运算符两侧没各留一格。
  *
  * 数学符号 1：「加减乘除等于等运算符号和大于小于等状态符号前后都要加空格
  * （如果不是数学语境就不加，比如快捷键 `ctrl+c`）」—— 所以**留了空格才算数学语境**，
@@ -367,7 +367,7 @@ function hasTightOperator(atoms: Atom[], from: number, to: number): boolean {
 	return false;
 }
 
-/** 这一段像不像数学：有字母，字母不是单词，字母数字不粘连 */
+/** 这段文字像不像数学式子：有字母，字母不是单词，字母与数字不粘连 */
 function isMathLike(atoms: Atom[], from: number, to: number): boolean {
 	let letters = 0;
 	let hasOperator = false;
@@ -447,7 +447,7 @@ function isAnchored(atoms: Atom[], from: number, to: number): boolean {
 }
 
 /**
- * 这一段有没有"数学的样子"。
+ * 这段文字有没有"数学的样子"。
  *
  * 光挨着中文不算 —— `xx`、`qq`、`pg`、`tv`、`完成x次`、`附录x` 都挨着中文。
  * 必须有下面之一：本行已确认过的同名变量、运算符 / 括号、左边的数学语境词、右边的量词。
@@ -531,7 +531,7 @@ function inlineMathBodies(line: string): string[] {
 /**
  * 整篇笔记里"已经写好的公式"的正文：行内 `$…$`、同一行的 `$$…$$`、跨行的 `$$…$$` 区块。
  *
- * 区块判定直接复用 mathRanges（调用方已经算好传进来）：它给的是"这一行能排版的这一段"，
+ * 区块判定直接复用 mathRanges（调用方已经算好传进来）：它给的是这一行可排版的部分，
  * 取补集正好是公式 —— 区块内部整行是公式，起始行 `$$` 之后、收尾行 `$$` 之前是公式，
  * 普通行的公式只在行内。代码块、frontmatter、行内代码里的 `$` 不算。
  */

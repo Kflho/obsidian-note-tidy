@@ -61,7 +61,7 @@ export function continuationPrefix(linePrefix: string): string | null {
 /**
  * 一行**行首**那一截"续行前缀"（原样，不做归一）：从行首读到第一个既不是空白、也不是 `>` 的字符。
  *
- * 与 `continuationPrefix` 的区别：那个吃的是"光标之前这一段"，要求整段都是前缀；这个吃的是
+ * 与 `continuationPrefix` 的区别：那个取的是光标之前的这段文字，要求整段都是前缀；这个吃的是
  * **一整行**（后面还跟着正文），只读行首那一截。`shiftBlockTo` 剥首行用的就是它 ——
  * 引用里的首行前面那截是 `> `，只剥空白的话 `>` 会留下、前缀又加一层（见 `shiftBlockTo`）。
  */

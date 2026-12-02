@@ -171,7 +171,7 @@ function renumberRun(ordered: SortUnit[]): boolean {
 	const numbers = markers.map(marker => marker.start).sort((a, b) => a - b);
 	const base = numbers[0] ?? 1;
 	for (let i = 0; i < markers.length; i++) {
-		// 编号风格要一致、编号本身要是 base..base+n-1 这一段
+		// 编号风格要一致、编号本身要是 base..base+n-1 这个区间
 		if (markers[i]?.style !== style || numbers[i] !== base + i) return false;
 	}
 

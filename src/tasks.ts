@@ -78,7 +78,7 @@ interface RangeFixPlan {
 /** 一段内容修完之后的状态 */
 interface RangeFixResult {
 	status: 'fixed' | 'unchanged' | 'skipped';
-	/** 这一段被当成聊天记录排版了吗（决定提示语） */
+	/** 该范围是否按聊天记录排版（决定提示语） */
 	chatLog: boolean;
 	/** 这一次导入仓库的图片数 */
 	imported: number;
@@ -1469,7 +1469,7 @@ export class ImageTasks implements TaskActions {
 		const fromPos = editor.offsetToPos(from);
 		const toPos = editor.offsetToPos(to);
 		editor.replaceRange(insertion, fromPos, toPos);
-		// 光标位于写入内容的末尾 —— 后面的修复 / 套用默认尺寸都按"这一段"取范围
+		// 光标位于写入内容的末尾 —— 后面的修复 / 套用默认尺寸都按粘贴起点与光标位置取范围
 		editor.setCursor(editor.offsetToPos(from + insertion.length));
 
 		// 导入外部图片 / 排版 / 套用默认尺寸，与其他插件的粘贴是同一套处理与开关（`pasteFixPlanFrom`）：
