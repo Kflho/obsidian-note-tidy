@@ -78,7 +78,7 @@ export function dataUriOf(bytes: Uint8Array, mime: string): string {
 /**
  * 每张图的 `<img src>` 取值：**能内嵌就内嵌**，否则退回 `file:///`。
  *
- * 为什么不一律用 `file:///`：QQ NT / 微信 是浏览器内核，从非 `file` 页面加载 `file:///`
+ * 不一律用 `file:///`的原因：QQ NT / 微信 是浏览器内核，从非 `file` 页面加载 `file:///`
  * 子资源会被安全策略拦掉（图片无法显示）；data URI 则哪儿都能渲染。代价是剪贴板变大，
  * 所以有上限（`MAX_EMBED_BYTES` / `MAX_EMBED_TOTAL_BYTES`），超了就退回 `file:///`。
  *

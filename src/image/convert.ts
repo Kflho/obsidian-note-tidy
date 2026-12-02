@@ -7,7 +7,7 @@ import type { PngquantRunner, PngquantSettings } from './pngquant';
 /**
  * 图片格式转换（**自带编码器**，不依赖任何别的插件）。
  *
- * ## 为什么要自己写
+ * ## 需要自己写
  *
  * 以前这一层是借 Image Converter 的转码器（`imageProcessor.processImage`）：
  * 解码、缩放、编码都由它做。但它那边的粘贴处理是**并发**执行的（`handlePaste` 里
@@ -17,7 +17,7 @@ import type { PngquantRunner, PngquantSettings } from './pngquant';
  *
  * - **编码用浏览器自带的 canvas**（`canvas.toBlob('image/webp', quality)`）——
  *   这正是它转 webp/jpg/png 用的东西，几十行就够，没有额外依赖、没有许可证问题；
- * - **一次一张、名字不撞**：调用方（`transfer.ts` 的导入、「粘贴图片」、两条转换命令、
+ * - **一次一张、名字不重复**：调用方（`transfer.ts` 的导入、「粘贴图片」、两条转换命令、
  *   「整理图片」）本来就一张一张 `await`，这里不需要额外的队列。
  *
  * 它真正比我们多出来的能力（AVIF 走 ffmpeg、pngquant、HEIC/TIFF 解码、非破坏性缩放）

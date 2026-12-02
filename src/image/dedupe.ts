@@ -13,7 +13,7 @@ import { MANAGED_IMAGE_EXTENSIONS, unescapeTableTarget } from './constants';
  *   （笔记走到哪儿都自带图片，原图被删也不影响它）。删掉就破坏了这条设计，
  *   所以 `groupByFolderAndSize` 把"目录"也当作分组条件之一。
  *
- * ## 怎么判"内容相同"
+ * ## 判断"内容相同"
  *
  * 先按 **目录 + 字节数** 粗分组（大小都不一样绝不可能是同一张，这一步不读盘），
  * 再在组内**逐字节比对**（`findIdenticalGroups`）—— 不用哈希：省掉 crypto 依赖，

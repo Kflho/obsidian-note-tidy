@@ -7,7 +7,7 @@ import type { HiddenItems, MenuScope } from './menu-hidden';
 /**
  * 右键菜单的"观察与插项"（三个菜单共用一份实现）。
  *
- * ## 为什么要接 `Menu.prototype`
+ * ## 需要接 `Menu.prototype`
  *
  * Obsidian 没给插件"往原生菜单追加一项"的接口，也没给"这个菜单里有什么"的接口：
  * 社区里的图片插件基本都自己弹一份菜单（`preventDefault` 掉原生的），代价是原生项与

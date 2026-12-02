@@ -7,7 +7,7 @@ import * as path from 'path';
 /**
  * 把图片文件放进系统剪贴板 —— **复制之后能在文件夹里直接粘贴出文件**。
  *
- * ## 为什么要绕到系统命令去
+ * ## 需要绕到系统命令去
  *
  * Electron / 网页的剪贴板 API 只能写"位图"（Windows 的 CF_DIB）：QQ、Word、微信
  * 这些只支持图片的程序可以粘贴图片，资源管理器则不能粘贴图片，粘贴后没有任何内容
@@ -62,7 +62,7 @@ import * as path from 'path';
  *
  * ## 平台
  *
- * 两条规矩只在 Windows 上成立：macOS 的 `osascript` 一次只能 `set the clipboard to` 一样东西，
+ * 两条约定只在 Windows 上成立：macOS 的 `osascript` 一次只能 `set the clipboard to` 一样东西，
  * 混排在那边退化成"只放文件"，也没有上面的 10 秒问题。
  */
 

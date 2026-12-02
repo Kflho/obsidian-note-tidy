@@ -7,7 +7,7 @@ import type { Extension } from '@codemirror/state';
  * 编辑器选区变化 → 把选中文本交给回调（CodeMirror 6 扩展，main.ts 用
  * `registerEditorExtension` 装上）。
  *
- * ## 为什么要动 CodeMirror
+ * ## 需要动 CodeMirror
  *
  * Obsidian 的公开事件里没有"选区变了"：`editor-change` 只在**正文改动**时触发，
  * 光拖选一段文字不会响，所以拿不到"当前选中内容"。CM6 的 ViewPlugin 恰好有

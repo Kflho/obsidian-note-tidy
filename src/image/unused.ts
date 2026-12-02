@@ -3,7 +3,7 @@ import { unescapeTableTarget } from './constants';
 /**
  * 清理**没人引用的图片附件**（自己实现，不依赖 Clear Unused Images）。
  *
- * ## 怎么判定「有人引用」
+ * ## 判断定「有人引用」
  *
  * 引用只出现在 `.md` 与 `.canvas` 里：`![[图.png]]`、`[[图.png]]`、`![](路径/图.png)`、
  * canvas 的 `"file": "路径/图.png"`。扫描与 `dedupe.ts` 的 `collectImageTargets` 同一种写法，
