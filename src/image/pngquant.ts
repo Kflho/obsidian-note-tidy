@@ -156,7 +156,7 @@ export function resolvePngquantExecutable(configured: string): string {
 }
 
 /**
- * 执行 pngquant：把 `bytes` 从 stdin 喂进去，从 stdout 收结果。
+ * 执行 pngquant：把 `bytes` 从 stdin 喂进去，从 stdout 读取结果。
  *
  * @param settings 可执行文件路径 + 质量档
  * @param bytes 待压缩的 PNG 字节

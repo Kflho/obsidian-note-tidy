@@ -85,7 +85,7 @@ function chapterTitleGap(line: string, previous: Piece, next: Piece, gap: string
  * `附录` 与紧跟其后的序号：标题标记是**一个整体**（`附录A`），中间不该有空格。
  *
  * 标记后面还有内容时才贴（`附录 A 矩阵` → `附录A 矩阵`）——
- * `附录 A` 单独一行时那是个普通的词距，不该被收掉（那也不是"标题 + 内容"）。
+ * `附录 A` 单独一行时那是个普通的词距，不该被去掉（那也不是"标题 + 内容"）。
  */
 function appendixGlue(line: string, previous: Piece, next: Piece, gap: string): boolean {
 	if (gap !== '' && gap !== ' ') return false;

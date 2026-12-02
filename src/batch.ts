@@ -22,7 +22,7 @@ export interface BatchContext {
 	progress: BatchProgress;
 }
 
-/** 进度显示的门面：把「第几篇 / 共几篇 / 标签」收在一处，批量体只管报数 */
+/** 进度显示的门面：把「第几篇 / 共几篇 / 标签」汇总在一处，批量体只管报数 */
 export interface BatchProgress {
 	/** 显示第 current 篇 */
 	step(current: number): void;

@@ -228,7 +228,7 @@ function markQuoteLines(body: string): string {
 	return output.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-/** 正文清理：去行尾空白、收掉 3 行以上空行、去首尾空行 */
+/** 正文清理：去行尾空白、去掉 3 行以上空行、去首尾空行 */
 function cleanupBody(body: string, options: BangumiOptions): string {
 	let result = body.replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '');
 	if (options.stripSmiles) result = stripSmiles(result);

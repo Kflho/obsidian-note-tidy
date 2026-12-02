@@ -1115,7 +1115,7 @@ export class ImageTasks implements TaskActions {
 	}
 
 	/**
-	 * 快速修复聊天记录：**本文件内的外部图片收进仓库 + 整篇排版修一遍**，一次点完。
+	 * 快速修复聊天记录：**本文件内的外部图片导入仓库 + 整篇排版修一遍**，一次点完。
 	 *
 	 * 就是「转换当前笔记的外部图片」与「修复当前笔记的排版」两步连做 —— 从 QQ / 微信
 	 * 复制出来的聊天记录，正文里是 `file:///D:\…` 这类外部图片、排版也乱七八糟，
@@ -1123,7 +1123,7 @@ export class ImageTasks implements TaskActions {
 	 *
 	 * 两步**必须待在同一个批量壳里**：壳里有互斥锁，分两次调用第二次会被当成
 	 * "已有任务在执行"挡掉。先导入外部图片再排版 —— 排版把聊天记录的图片挪到消息尾部，
-	 * 收进来的 `![[…]]` 也一并按规矩排好。
+	 * 导入的 `![[…]]` 也一并按规矩排好。
 	 */
 	async quickFixChatLog(file: TFile | null): Promise<void> {
 		await this.runner.run(
@@ -1248,7 +1248,7 @@ export class ImageTasks implements TaskActions {
 		if (settings.bangumiTitleMode === 'heading' && title) {
 			text = `## ${title}\n\n${text}`;
 		}
-		// 网页里的静态图片收进仓库；GIF / 视频保持链接。命名 / 转格式复用 importImageBytes。
+		// 网页里的静态图片导入仓库；GIF / 视频保持链接。命名 / 转格式复用 importImageBytes。
 		let createdImages: TFile[] = [];
 		if (settings.bangumiImageMode === 'import') {
 			const remote = await transferRemoteImagesInText(

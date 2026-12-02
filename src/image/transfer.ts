@@ -192,7 +192,7 @@ export async function transferImagesInText(
 /** 会下载进仓库的静态图片扩展名；GIF 与视频刻意不在里面（保留成链接） */
 const REMOTE_IMPORT_EXT_RE = /\.(png|jpe?g|webp|bmp|heic)(?:[?#][^\s)]*)?$/i;
 
-/** 这个远程地址是不是值得收进仓库的静态图片（GIF / 视频 / svg / avif 返回 false） */
+/** 这个远程地址是不是值得导入仓库的静态图片（GIF / 视频 / svg / avif 返回 false） */
 export function isImportableRemoteImage(url: string): boolean {
 	return /^https?:\/\//i.test(url.trim()) && REMOTE_IMPORT_EXT_RE.test(url.trim());
 }

@@ -114,7 +114,7 @@ export interface ImageTransferSettings {
 	bangumiStripSmiles: boolean;
 	/** 网页导入时用户名是否带主页链接（纯文本复制没有地址，只能加粗） */
 	bangumiLinkUsers: boolean;
-	/** 网页导入时的图片处理方式：`link` 保留远程链接 / `import` 静态图片收进仓库（GIF / 视频仍留链接） */
+	/** 网页导入时的图片处理方式：`link` 保留远程链接 / `import` 静态图片导入仓库（GIF / 视频仍留链接） */
 	bangumiImageMode: string;
 	/** 网页导入时主题标题的处理：`none` 丢弃 / `heading` 插为二级标题 / `rename` 重命名当前文件 */
 	bangumiTitleMode: string;
@@ -210,7 +210,7 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	customAttachmentFolder: 'Attachments',
 	imageNamePreset: 'Pasted image {YYYY}{MM}{DD}{HH}{mm}{ss}',
 	renameLinkFormat: 'full',
-	// 导入的图片转成目标格式（默认开）：外部路径图片收进仓库时同时统一格式，
+	// 导入的图片转成目标格式（默认开）：外部路径图片导入仓库时同时统一格式，
 	// 不转的话仓库里会累积一批 png/jpg（转码用插件自带的 canvas 编码器，不依赖别的插件）
 	convertImportedImages: true,
 	// 图片格式转换默认转 webp：仓库里绝大多数图片都该是 webp（省空间、Obsidian 原生支持）
@@ -225,7 +225,7 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	// 格式统一是其中一项；目标格式沿用 vaultConvertFormat
 	tidyConvertFormat: true,
 	// 合并完同时清一遍"没人引用的图片"（默认开，自己实现，见 image/unused.ts）：
-	// 与合并互补 —— 合并收的是"同一张图存了两份"，它收的是"一张都没人引用"
+	// 与合并互补 —— 合并处理的是"同一张图存了两份"，它处理的是"一张都没人引用"
 	autoClearUnusedImages: true,
 	// 左侧栏图标：一键整理（图标沿用 Clear Unused Images 那个 `image-file`，方便直接换掉它那个按钮）
 	tidyImagesRibbonIcon: true,
@@ -261,7 +261,7 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	bangumiStripReactions: DEFAULT_BANGUMI_OPTIONS.stripReactions,
 	bangumiStripSmiles: DEFAULT_BANGUMI_OPTIONS.stripSmiles,
 	bangumiLinkUsers: DEFAULT_BANGUMI_OPTIONS.linkUsers,
-	// 网页导入的图片默认保留链接；想收进仓库的在设置里选「收进仓库」
+	// 网页导入的图片默认保留链接；想导入仓库的在设置里选「导入仓库」
 	bangumiImageMode: 'link',
 	// 主题标题默认不处理；插入标题或改文件名都在设置里选
 	bangumiTitleMode: 'none',
@@ -272,7 +272,7 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	// 一条就算，只有时分秒的那种要两条），不想让它自动改笔记的在设置里关掉即可，
 	// 手动那条命令 / 菜单项不受影响
 	autoFixChatLogOnPaste: true,
-	// 粘贴进来的外链图片收进仓库（默认开）：与"像不像聊天记录"无关 ——
+	// 粘贴进来的外链图片导入仓库（默认开）：与"像不像聊天记录"无关 ——
 	// 单条 QQ 消息（"两张图 + 一段话"）本来就没有时间戳头部，图片照样得进库
 	autoTransferImagesOnPaste: true,
 	// 默认「保守」：能修掉聊天记录里典型的空格混排，又不会动 Markdown 列表的嵌套缩进
