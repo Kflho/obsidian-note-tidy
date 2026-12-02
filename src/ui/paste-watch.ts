@@ -207,7 +207,7 @@ export class PasteSizeWatcher {
 	/**
 	 * 编辑器内容变化：等待表里有这篇笔记的记录时重新计时，交出记录并返回该记录。
 	 *
-	 * 与文本修复的等待表同一套判定：笔记对不上、编辑器实例对不上（换了面板 / 弹出窗口）
+	 * 与文本修复的等待表同一套判定：笔记不一致、编辑器实例不一致（换了面板 / 弹出窗口）
 	 * 时返回 null，避免用其他文档的偏移改动这篇笔记。
 	 */
 	onEditorChange(editor: Editor, file: TFile): PasteTarget | null {

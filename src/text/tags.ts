@@ -259,7 +259,7 @@ function lineKind(parsed: ParsedLine): LineKind {
 /**
  * 表格行：逐个单元格排版。
  *
- * 表格整行算一块是错的 —— 标签会被挪到行尾，那一行的列数就对不上了。
+ * 表格整行算一块是错的 —— 标签会被挪到行尾，那一行的列数就不一致了。
  * 单元格两侧的填充空格原样保留，只动单元格里面的内容。
  */
 function layoutTableRow(row: string, options: TagLayoutOptions): string {

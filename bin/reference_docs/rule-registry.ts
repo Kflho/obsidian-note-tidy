@@ -6,7 +6,7 @@
  * 排版规则是在笔记规范（vault 里的 `data/data note/data note.md`）里讨论出来的，
  * 代码这边靠注释里的"英文符号 1""标记命名 4"来标出处。讨论久了必然出事：
  * 规范改过一轮之后（`latex 符号格式` 这一节被并进 `通用符号` 并重新编号），
- * 注释里的出处就对不上了 —— 没人知道哪条实现对应哪条规则，也没人知道改规范要动哪里。
+ * 注释里的出处就不一致了 —— 没人知道哪条实现对应哪条规则，也没人知道改规范要动哪里。
  *
  * 这张表把三件事固定下来，并由 test/rules.test.ts 逐条核对：
  * 1. **规范出处真的存在**（章节路径 + 条目号能在规范笔记里找到；找不到规范文件时自动跳过，CI 不受影响）；
@@ -374,7 +374,7 @@ export const RULE_SECTIONS: RuleSection[] = [
 					symbols: ['collectImageRefs', 'countImageRefs', 'countDistinctImageRefs', 'distinctImageRefs', 'findImageRefAt', 'pickImageRefs'],
 				},
 				tests: ['test/image-scan.test.ts'],
-				note: '状态栏计数与"复制图片"共用这一份扫描（前者要张数，后者要目标与位置）。只数嵌入，普通链接不算；"算不算图片"沿用 image/links 的 isImagePath；表格里的 `![[图.png\\|100]]` 也算（转义还原见 `image.table-escape`）。围栏代码块走 text/line-scan 的 markFenceLines —— 拿到的是片段，开头的 `---` 多半是分隔线，不能按 frontmatter 。**张数按文件去重**（`countDistinctImageRefs` / `distinctImageRefs`）：文件名在全库唯一（见 image.unique-name），所以 `![[附件/图.png]]` 与 `![[图.png]]` 算同一张，同一张图嵌两次只算一张 —— 状态栏、菜单标题与复制结果报告的是同一个数（2026-11 用户报这三处对不上）',
+				note: '状态栏计数与"复制图片"共用这一份扫描（前者要张数，后者要目标与位置）。只数嵌入，普通链接不算；"算不算图片"沿用 image/links 的 isImagePath；表格里的 `![[图.png\\|100]]` 也算（转义还原见 `image.table-escape`）。围栏代码块走 text/line-scan 的 markFenceLines —— 拿到的是片段，开头的 `---` 多半是分隔线，不能按 frontmatter 。**张数按文件去重**（`countDistinctImageRefs` / `distinctImageRefs`）：文件名在全库唯一（见 image.unique-name），所以 `![[附件/图.png]]` 与 `![[图.png]]` 算同一张，同一张图嵌两次只算一张 —— 状态栏、菜单标题与复制结果报告的是同一个数（2026-11 用户报这三处不一致）',
 			},
 			{
 				id: 'image.copy-resolve',
@@ -387,7 +387,7 @@ export const RULE_SECTIONS: RuleSection[] = [
 					symbols: ['resolveImageFiles', 'resolveImagePlan', 'describeCopyResult', 'absolutePathOf', 'basePathOf', 'isExternalTarget', 'baseNameOf', 'vaultPathFromResourceUrl'],
 				},
 				tests: ['test/image-copy.test.ts'],
-				note: '解析规则沿用图片功能的老两条：同名歧义宁可跳过（links.ts 的 resolveImageLink）、同一张图只放一份（否则粘到文件夹里会多出「图 2.png」）。外部绝对路径（`D:\\图.png`）交给 external-path 去磁盘上找；`/开头` 是"仓库根目录"而不是磁盘根，不当外部路径处理。阅读模式里只有 `<img>`，拿 `internal-embed` 的 src，拿不到就把 `app://local/…` 的资源 URL 按适配器 basePath 还原成仓库路。**解析结果分两项**：能复制的文件（按路径去重）与找不到文件的引用数（`resolveImagePlan`）—— 复制完成后的提示报实际进剪贴板的张数，找不到文件时补一句"另有 N 处引用的图片文件没有找到"，数字与选中数量对不上时用户能看出原因（2026-11 用户报"选中的张数与复制的不一样"）',
+				note: '解析规则沿用图片功能的老两条：同名歧义宁可跳过（links.ts 的 resolveImageLink）、同一张图只放一份（否则粘到文件夹里会多出「图 2.png」）。外部绝对路径（`D:\\图.png`）交给 external-path 去磁盘上找；`/开头` 是"仓库根目录"而不是磁盘根，不当外部路径处理。阅读模式里只有 `<img>`，拿 `internal-embed` 的 src，拿不到就把 `app://local/…` 的资源 URL 按适配器 basePath 还原成仓库路。**解析结果分两项**：能复制的文件（按路径去重）与找不到文件的引用数（`resolveImagePlan`）—— 复制完成后的提示报实际进剪贴板的张数，找不到文件时补一句"另有 N 处引用的图片文件没有找到"，数字与选中数量不一致时用户能看出原因（2026-11 用户报"选中的张数与复制的不一样"）',
 			},
 			{
 				id: 'image.copy-to-clipboard',
@@ -921,7 +921,7 @@ export const RULE_SECTIONS: RuleSection[] = [
 				switchKeys: ['imageMenuTypesetItem'],
 				impl: { file: 'src/tasks.ts', symbols: ['ImageTasks'] },
 				tests: ['test/commands.test.ts', 'test/image-menu.test.ts'],
-				note: '整篇排版必须回答"一条消息的正文到哪儿结束"，而这在"作者自己的话与消息正文之间没有空行"时无从判断（见 `structure.chat-log`）。这条命令把范围交还给用户：排版与外部图片转换只作用在编辑器选区上（`ImageTasks.typesetSelection`），结果用 `editor.replaceSelection` 写回，**不写盘、不碰笔记其余部分**（撤销一次即可回退）。缩进跟随上下文（选区在列表项 / 引用块里就与那一层对齐，选区自带的缩进按它自己来，上下文对不上时整块顶格）—— 见 `cross.range-indent`。入口：命令 `typeset-selection` + 笔记正文右键菜单「排版选中内容（Note Tidy）」（只在有选区时出现）',
+				note: '整篇排版必须回答"一条消息的正文到哪儿结束"，而这在"作者自己的话与消息正文之间没有空行"时无从判断（见 `structure.chat-log`）。这条命令把范围交还给用户：排版与外部图片转换只作用在编辑器选区上（`ImageTasks.typesetSelection`），结果用 `editor.replaceSelection` 写回，**不写盘、不碰笔记其余部分**（撤销一次即可回退）。缩进跟随上下文（选区在列表项 / 引用块里就与那一层对齐，选区自带的缩进按它自己来，上下文不一致时整块顶格）—— 见 `cross.range-indent`。入口：命令 `typeset-selection` + 笔记正文右键菜单「排版选中内容（Note Tidy）」（只在有选区时出现）',
 			},
 		],
 	},
@@ -1085,7 +1085,7 @@ export const RULE_SECTIONS: RuleSection[] = [
 					symbols: ['resolveRangeIndent', 'continuationPrefix', 'commonIndent', 'dedentBy', 'placeBlockAt', 'shiftBlockTo', 'applyIndentPrefix', 'keepEdgeNewlines'],
 				},
 				tests: ['test/context-indent.test.ts'],
-				note: '只作用于**一段内容**的三条路（粘贴自动修复、`ImageTasks.alignPastedRange`、`cross.typeset-selection`）：排版流水线只看到交给它的文字，不知道这段文字位于笔记的哪一层，于是有两个问题（2026-09 用户报告的）。① **缩进与上下文对不上**：在列表项里按回车（编辑器自动缩进 2 格）后粘贴，第一行位于光标所在列、后面几行却从第 0 列开始；② **接缝多出空行**：聊天记录排版总会给结果补一个收尾换行，写回编辑器与后面的内容一拼就凭空多一个空行。做法：取起点那一行的"续行前缀"（行首空白与 `>` 链，`>` 一律归一成 `> `）当整块的前缀，逐行加（空行不加）。**缩进按光标所在层计算**：光标缩进多少，排完就是多少 —— 不去看上下相邻行（"上下都顶格所以你不许缩进"这种判断 2026-09 加过又撤掉：用户把光标放在哪一列是明确的意思，拿别的行否掉它只会让结果莫名其妙）。**顺序是先剥后加**：排版前先用 `dedentBy` 把这一段原本那一层缩进去掉，排完版再用 `applyIndentPrefix` 加前缀 —— 反过来"排完版再剥"会连流水线自己写出来的缩进一起去掉，最典型的是光标缩进与「消息正文缩进」用同一个字符（都用 tab）时把正文那一格吃掉（用户实测：1 层缩进粘贴后还是 1 层、0 层却成了 1 层）。两个"落块"函数的分工：`placeBlockAt` 剥**各行共有的那一层**（聊天记录排版的结果是齐整的，那层就是正文缩进，于是并入光标那一层），`shiftBlockTo` 剥**首行那一整截前缀**（空白 + `>` 链；粘粘贴后的这一段首行在光标那一列、其余行顶格，共有缩进是空串，用前者一个字符都不会剥、首行反而加出两层 —— 见 `cross.auto-fix-paste`）。**2026-11 的 bug 就出在这一截**：只剥空白的话，在 `> ` 引用里粘贴时 `>` 会留在首行、外面又加一层 —— 单段变 `> > `，多段只有第一段变 `> > `（续行本来顶格、加一层正好），两级引用翻成 `> > > > `；现在剥的是"行首到第一个正文之前"的整截（`leadingContinuationPrefix`），单段直接判成不用改、多段每段只留一层。前缀前面已经有正文或列表符号时给不出参照，该范围保持顶格（不猜"该不该另起一行"，免得拆坏用户自己写的行）。选区自带缩进（缩进就在选区里）时按它自己那一层，不再照光标位置重算。接缝由 `keepEdgeNewlines` 还原：这一段原本首尾有几个换行，排完还是几个',
+				note: '只作用于**一段内容**的三条路（粘贴自动修复、`ImageTasks.alignPastedRange`、`cross.typeset-selection`）：排版流水线只看到交给它的文字，不知道这段文字位于笔记的哪一层，于是有两个问题（2026-09 用户报告的）。① **缩进与上下文不一致**：在列表项里按回车（编辑器自动缩进 2 格）后粘贴，第一行位于光标所在列、后面几行却从第 0 列开始；② **接缝多出空行**：聊天记录排版总会给结果补一个收尾换行，写回编辑器与后面的内容一拼就凭空多一个空行。做法：取起点那一行的"续行前缀"（行首空白与 `>` 链，`>` 一律归一成 `> `）当整块的前缀，逐行加（空行不加）。**缩进按光标所在层计算**：光标缩进多少，排完就是多少 —— 不去看上下相邻行（"上下都顶格所以你不许缩进"这种判断 2026-09 加过又撤掉：用户把光标放在哪一列是明确的意思，拿别的行否掉它只会让结果莫名其妙）。**顺序是先剥后加**：排版前先用 `dedentBy` 把这一段原本那一层缩进去掉，排完版再用 `applyIndentPrefix` 加前缀 —— 反过来"排完版再剥"会连流水线自己写出来的缩进一起去掉，最典型的是光标缩进与「消息正文缩进」用同一个字符（都用 tab）时把正文那一格吃掉（用户实测：1 层缩进粘贴后还是 1 层、0 层却成了 1 层）。两个"落块"函数的分工：`placeBlockAt` 剥**各行共有的那一层**（聊天记录排版的结果是齐整的，那层就是正文缩进，于是并入光标那一层），`shiftBlockTo` 剥**首行那一整截前缀**（空白 + `>` 链；粘粘贴后的这一段首行在光标那一列、其余行顶格，共有缩进是空串，用前者一个字符都不会剥、首行反而加出两层 —— 见 `cross.auto-fix-paste`）。**2026-11 的 bug 就出在这一截**：只剥空白的话，在 `> ` 引用里粘贴时 `>` 会留在首行、外面又加一层 —— 单段变 `> > `，多段只有第一段变 `> > `（续行本来顶格、加一层正好），两级引用翻成 `> > > > `；现在剥的是"行首到第一个正文之前"的整截（`leadingContinuationPrefix`），单段直接判成不用改、多段每段只留一层。前缀前面已经有正文或列表符号时给不出参照，该范围保持顶格（不猜"该不该另起一行"，免得拆坏用户自己写的行）。选区自带缩进（缩进就在选区里）时按它自己那一层，不再照光标位置重算。接缝由 `keepEdgeNewlines` 还原：这一段原本首尾有几个换行，排完还是几个',
 			},
 			{
 				id: 'cross.batch',
