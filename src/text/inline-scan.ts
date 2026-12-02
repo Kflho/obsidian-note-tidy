@@ -13,7 +13,7 @@ import { inlineCodeRanges } from './line-scan';
  * 空白字符：半角空格、Tab，以及从 Word / PDF 粘进来时常见的 **NBSP（U+00A0）**。
  *
  * NBSP 看起来和空格一模一样，但规则只处理 0x20 的话就完全看不见它 ——
- * `设\u00A0$A$`、`矩阵\u00A0A\u00A0中` 这类行会一直是"看着排好了、其实一个字没动"。
+ * `设\u00A0$A$`、`矩阵\u00A0A\u00A0中` 这类行会一直是"看着排好了、一个字没动"。
  */
 export function isSpaceChar(char: string): boolean {
 	return char === ' ' || char === '\t' || char === '\u00a0';

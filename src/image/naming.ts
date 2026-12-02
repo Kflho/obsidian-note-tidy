@@ -144,7 +144,7 @@ function nameRegistry(app: App): Set<string> {
  * 重名时把时间戳往后推一秒重试，直到找到空位。
  *
  * ⚠️ 调用方传的 `ext` 必须是文件**最终**的扩展名（批量重命名就是它自己的扩展名；
- * 导入时交接转格式的那条路见 `transfer.ts`：名字按目标格式生成，转码万一失败再换回原扩展名），
+ * 导入时交接转格式的那种方式见 `transfer.ts`：名字按目标格式生成，转码万一失败再换回原扩展名），
  * 否则两个"只差源扩展名"的名字会各自通过检查，最后落盘时撞在一起。
  */
 export async function generateUniqueTargetPath(

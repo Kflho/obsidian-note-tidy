@@ -5,7 +5,7 @@
  * Bangumi 讨论页复制出来的纯文本没有用户名时间戳，只有楼层头 `#1 - 2025-9-15 20:15`，
  * 每条消息还带一段页面控件（`N 回复` / `收集` / `贴贴` / `顺序`）和贴贴计数。
  *
- * 结构化数据（网页导入那条路）由 `bangumi-page.ts` 解析 HTML 得到；这里只做纯文本：
+ * 结构化数据（网页导入这条处理路径）由 `bangumi-page.ts` 解析 HTML 得到；这里只做纯文本：
  * 解析 → 组装 → 按设置输出。**必须幂等**：排版结果里没有楼层头，再执行一次原样返回。
  */
 
@@ -251,7 +251,7 @@ function renderHeader(post: BangumiPost, options: BangumiOptions): string {
 
 /**
  * 把结构化楼层排成 Markdown：头部、空行、正文；楼层之间一个空行。
- * 网页导入那条路也走这里（纯文本那条路先解析成同样的结构）。
+ * 网页导入这条处理路径也走这里（纯文本那种方式先解析成同样的结构）。
  */
 export function formatBangumiPosts(
 	posts: BangumiPost[],

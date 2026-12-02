@@ -20,7 +20,7 @@ import type { OwnItemKey } from './image-menu';
  *    所以改完会重画一遍，让两处的开关保持一致。
  *
  * 还有一条是 2026-09 补上的：**已经隐藏的项也必须一直列着**（见 `menuItemsForPanel`）。
- * 隐藏是靠"把项从菜单里摘掉"实现的，摘掉之后就检测不到了 —— 面板要是只列检测结果，
+ * 隐藏是靠"把项从菜单里移除"实现的，移除之后就检测不到了 —— 面板要是只列检测结果，
  * 用户关掉一项就再也找不到那个开关，等于永远打不开（用户报告的就是这个情况：文件夹菜单的「删除」）。
  * 所以每层列的是"检测到的 + 名单里的"，另外给一个"全部恢复显示"按钮，一次清空名单。
  *
@@ -48,7 +48,7 @@ const EMPTY_HINTS: Record<MenuScope, string> = {
 /**
  * 已隐藏那一行的说明。
  *
- * "这次还检测得到"与"检测不到"要分开讲：后者是名单里攒下的、当前菜单里见不到的记录
+ * "这次还检测得到"与"检测不到"要分开讲：后者是名单里累积的、当前菜单里见不到的记录
  * （旧版本的名单、或者菜单项本身变了名字），用户看到一串陌生的名字时不至于以为坏了。
  */
 function hiddenHint(detectedNow: boolean): string {
@@ -105,7 +105,7 @@ export class MenuManageModal extends Modal {
 				});
 			}
 
-			// 检测到的 + 已经隐藏的：隐藏项在菜单里已经被摘掉，下次检测不到，只能靠名单列出来
+			// 检测到的 + 已经隐藏的：隐藏项在菜单里已经被移除，下次检测不到，只能靠名单列出来
 			const items = menuItemsForPanel(detected, this.hidden[scope]);
 			if (items.length === 0) {
 				contentEl.createEl('p', { cls: 'setting-item-description', text: EMPTY_HINTS[scope] });

@@ -211,7 +211,7 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	imageNamePreset: 'Pasted image {YYYY}{MM}{DD}{HH}{mm}{ss}',
 	renameLinkFormat: 'full',
 	// 导入的图片转成目标格式（默认开）：外部路径图片收进仓库时同时统一格式，
-	// 不转的话仓库里会攒一堆 png/jpg（转码用插件自带的 canvas 编码器，不依赖别的插件）
+	// 不转的话仓库里会累积一批 png/jpg（转码用插件自带的 canvas 编码器，不依赖别的插件）
 	convertImportedImages: true,
 	// 图片格式转换默认转 webp：仓库里绝大多数图片都该是 webp（省空间、Obsidian 原生支持）
 	vaultConvertFormat: 'webp',

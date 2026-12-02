@@ -62,7 +62,7 @@ export function addToBasenameIndex(index: Map<string, TFile[]>, file: TFile): vo
  * 与 `addToBasenameIndex` 的区别：搬走的文件在**旧名字**下往往还留着一份登记，
  * 而 `chooseLinkTarget` / `resolveImageLink` 都靠这张索引判断"同名有几张" ——
  * 留着一份名字已经不对的旧登记，裸文件名链接就可能指到它头上。所以先按
- * **对象本身或旧路径**把旧登记摘掉，再登记到新名字下。
+ * **对象本身或旧路径**把旧登记移除，再登记到新名字下。
  *
  * @param oldPath 搬家前的仓库内路径
  */

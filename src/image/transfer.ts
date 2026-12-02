@@ -185,7 +185,7 @@ export async function transferImagesInText(
  * 远程图片导入：Bangumi 网页里的正文图片是 `https://…jpg`，聊天记录那条
  * `transferImagesInText` 只处理 `file:///…` / 盘符路径，所以这里补一条**只给网页导入用**的入口。
  *
- * 不把这个逻辑放进 `transferImagesInText`：那条路会在整库排版 / 粘贴时执行，
+ * 不把这个逻辑放进 `transferImagesInText`：那种方式会在整库排版 / 粘贴时执行，
  * 不能让普通排版突然去下载全库的远程图片。
  */
 

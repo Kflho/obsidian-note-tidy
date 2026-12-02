@@ -375,7 +375,7 @@ export class ImageTasks implements TaskActions {
 	/**
 	 * 把全库"不是目标格式"的图片转换为目标格式（命令面板入口）。
 	 *
-	 * 需要有这条：仓库里早年攒下的 png/jpg 得统一成 webp（省空间、Obsidian 原生支持），
+	 * 需要有这条：仓库里早年累积的 png/jpg 得统一成 webp（省空间、Obsidian 原生支持），
 	 * 一张一张手动转不现实。转码用插件自带的编码器（`image/convert.ts`），不依赖别的插件。
 	 *
 	 * 想先在一篇笔记上试，用 `convertNoteImages`（范围小、看得清效果）。
@@ -975,8 +975,8 @@ export class ImageTasks implements TaskActions {
 	/**
 	 * 快速设置图片大小：**直接用设置里的默认宽度 / 高度 / 覆盖开关**，不弹窗。
 	 *
-	 * 弹窗那条路（`openImageSize`）适合"这次想换个尺寸"，这条适合"平时那套参数再来一遍"。
-	 * 参数不合法（比如宽度填了字母）时不出手，只提示 —— 免得把一堆链接改坏。
+	 * 弹窗这条入口（`openImageSize`）适合"这次想换个尺寸"，这条适合"平时那套参数再来一遍"。
+	 * 参数不合法（比如宽度填了字母）时不出手，只提示 —— 免得把一批链接改坏。
 	 */
 	async quickSetImageSize(file: TFile): Promise<void> {
 		const settings = this.getSettings();
@@ -1517,7 +1517,7 @@ export class ImageTasks implements TaskActions {
 	 *
 	 * - **跟随上下文缩进**：按起点那一行的续行前缀（光标处的空白 / `>` 链）给整段每一行加前缀，
 	 *   在列表项里粘贴不再"第一行缩进、其余顶格"；上下文自己对不上时整块顶格；
-	 * - **接缝不变**：排版结果首尾的换行数还原成该范围原来的样子，粘贴内容与上下文之间不再多出空行；
+	 * - **接缝不变**：排版结果首尾的换行数还原成该范围原来的换行结构，粘贴内容与上下文之间不再多出空行；
 	 * - **写不进就回滚**：该范围在异步期间被改动（或编辑器拒绝写入）时，删除刚导入的文件 ——
 	 *   链接没写上、文件留在仓库里，就是没有任何笔记引用的附件（见 `discardImportedFiles`）。
 	 *

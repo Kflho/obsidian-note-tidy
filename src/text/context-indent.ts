@@ -13,10 +13,10 @@
  * 这个模块只做几件纯函数的事：**算出该范围使用的缩进前缀**（`resolveRangeIndent`）、
  * **排版前把原本那一层缩进去掉**（`dedentBy`）、**排完版把整块放到光标那一层**（`placeBlockAt`）、
  * **把整块平移到某一层**（`shiftBlockTo`：粘贴范围不像聊天记录时只执行这一步）、
- * **把首尾换行数还原成粘贴前的样子**（`keepEdgeNewlines`）。顺序不能换：先剥后放，
+ * **把首尾换行数还原成粘贴前的换行结构**（`keepEdgeNewlines`）。顺序不能换：先剥后放，
  * 否则"排完版再剥"会连流水线自己写的缩进一起去掉（光标缩进与正文缩进都是 tab 时就是这条踩的坑）。
  *
- * ## 缩进按谁算：光标在哪儿就是哪儿
+ * ## 缩进按谁算：缩进按光标所在层计算
  *
  * 按**光标（选区起点）处的"续行前缀"**算：行首的空白与 `>` 链（`> `、`  > `）。
  * 光标位于第几层，该范围就排在第几层 —— 与编辑器自动缩进的结果一致：在列表项里按回车后粘贴，
@@ -134,7 +134,7 @@ export function resolveRangeIndent(document: string, from: number, to: number): 
 	// 缩进已经在这一段里（选区）：按它自己那一层，别照光标位置重算
 	if (own !== '') return { prefix: own, baseIndent: own, from: lineStart };
 
-	// 光标在哪儿就是哪儿
+	// 缩进按光标所在层计算
 	return { prefix: structural, baseIndent: structural, from: lineStart };
 }
 
@@ -203,7 +203,7 @@ export function shiftBlockTo(text: string, prefix: string): string {
 }
 
 /**
- * 接缝处理：把排版结果**首尾的换行数**还原成原文的样子。
+ * 接缝处理：把排版结果**首尾的换行数**还原成原文的换行结构。
  *
  * 排版流水线给聊天记录收尾时总会补一个换行，写回编辑器时与后面的内容一拼就多出一个空行
  * （粘贴块与下文之间凭空多一行）。粘贴进来的这一段本来有没有换行、有几个，

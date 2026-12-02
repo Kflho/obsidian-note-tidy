@@ -70,7 +70,7 @@ const MIME_FOR_FORMAT: Record<ConvertFormat, string> = {
 	WEBP: 'image/webp',
 	JPEG: 'image/jpeg',
 	PNG: 'image/png',
-	// pngquant 那条路不走 canvas；这一项只是让类型完整（真执行时不会读到它）
+	// pngquant 这个处理路径不走 canvas；这一项只是让类型完整（真执行时不会读到它）
 	PNGQUANT: 'image/png',
 };
 
@@ -340,7 +340,7 @@ export async function convertImageBytes(
 	// 当然"已经存在"，正是我们要覆盖的那一份（`convertVaultImage` 会把 `selfPath` 传进来）
 	if (targetPath !== input.selfPath && app.vault.getAbstractFileByPath(targetPath)) return null;
 
-	// PNGQUANT 那条路不画 canvas：pngquant 直接吃 PNG 字节、吐压缩后的 PNG
+	// PNGQUANT 这个处理路径不画 canvas：pngquant 直接吃 PNG 字节、吐压缩后的 PNG
 	const bytes = plan.format === 'PNGQUANT' && plan.pngquant
 		? await pngquant(plan.pngquant, input.bytes)
 		: await encode({

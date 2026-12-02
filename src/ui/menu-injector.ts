@@ -163,10 +163,10 @@ export function moveOwnItemsFirst(menu: Menu, ownTitles: string[], doc: Document
 }
 
 /**
- * 这一轮上膛里"每份菜单里出现过哪些标题"（原型那层记的，**含被隐藏名单拦下的**）。
+ * 这一轮上膛里"每份菜单里出现过哪些标题"（原型那层记的，**含被隐藏名单拦截的**）。
  *
- * 记它干什么：实例那层（`publish`）补读 DOM 时，**被 `addItem` 立即拦下的项压根不在 DOM 里**
- * （隐藏就是这么生效的），只读 DOM 就会漏掉它们；从 DOM 里摘掉的那些同理，摘之前也记一笔。
+ * 记它干什么：实例那层（`publish`）补读 DOM 时，**被 `addItem` 立即拦截的项压根不在 DOM 里**
+ * （隐藏就是这么生效的），只读 DOM 就会漏掉它们；从 DOM 里移除的那些同理，摘之前也记一笔。
  * 漏掉一项 = 管理面板上少一个开关 = 用户关掉的项再也打不开（2026-09 的 bug：文件夹菜单的「删除」，
  * 用户原话"关掉的选项就不显示了，也就是永远打不开了"）。
  *
@@ -191,13 +191,13 @@ function rememberMenuTitle(menu: Menu, title: string): void {
 }
 
 /**
- * 把隐藏名单里的项从**已显示**的菜单里摘掉。
+ * 把隐藏名单里的项从**已显示**的菜单里移除。
  *
- * 在 `addItem` 那一刻过滤只对"我们接得到的那条路"有效；而菜里的项有的是**在我们拿到它之前**
+ * 在 `addItem` 那一刻过滤只对"我们接得到的那种方式"有效；而菜里的项有的是**在我们拿到它之前**
  * 就加好的（编辑器菜单尤其如此 —— 格式 / 段落设置那一批），拦不住。所以菜单显示之后
- * 再按标题把它们的 DOM 摘掉，用户就看不到了。
+ * 再按标题把它们的 DOM 移除，用户就看不到了。
  *
- * 摘掉的分隔线不处理：最多留一条分隔线，比误删原生项安全。
+ * 移除的分隔线不处理：最多留一条分隔线，比误删原生项安全。
  */
 export function removeHiddenItems(
 	menu: Menu,
@@ -228,9 +228,9 @@ export function removeHiddenItems(
  *
  * - `addItem`：之后加进来的项都记下、也按名单过滤（事件之前就加好的项接不到，只能靠下面那条）；
  * - `showAtMouseEvent` / `showAtPosition`：确认"这份菜单真的显示了"，从菜单 DOM 里补读一遍项目、
- *   把隐藏名单里的项摘掉，并把我们自己的项挪到最前面。
+ *   把隐藏名单里的项移除，并把我们自己的项挪到最前面。
  *
- * @param options.ownTitles 不在 `addItem` 那条路上、但我们自己的项（保底用）
+ * @param options.ownTitles 不在 `addItem` 那种方式上、但我们自己的项（保底用）
  */
 export function observeMenuInstance(
 	menu: Menu,
@@ -281,7 +281,7 @@ export function observeMenuInstance(
 
 	const publish = (doc: Document | null): void => {
 		// 事件之前就加好的项枚举不到，从菜单 DOM 里补读；顺序按用户看到的来（DOM 顺序优先）。
-		// 被隐藏名单拦下 / 摘掉的项 DOM 里没有，从"这一轮记下的标题"里补回来 ——
+		// 被隐藏名单拦截 / 移除的项 DOM 里没有，从"这一轮记下的标题"里补回来 ——
 		// 少了它们，面板上就再也找不到那个开关（见 seenMenuItemTitles）。
 		const fromDom = [...readMenuTitles(menu, doc), ...seenMenuItemTitles(menu)]
 			.filter(title => !isOwnTitle(title))
@@ -289,7 +289,7 @@ export function observeMenuInstance(
 		const merged = [...fromDom, ...collected.filter(title => !fromDom.includes(title))];
 		collected.splice(0, collected.length, ...merged);
 
-		// 先摘掉隐藏名单里的项，再排序、再报检测结果（报告的仍是"这个菜单里本来有哪些项"）
+		// 先移除隐藏名单里的项，再排序、再报检测结果（报告的仍是"这个菜单里本来有哪些项"）
 		removeHiddenItems(menu, options.scope, parseHiddenItems(options.getSettings().menuHiddenItems), ownTitles, doc);
 		moveOwnItemsFirst(menu, ownTitles, doc);
 		options.onDetected(options.scope, [...collected]);
@@ -365,7 +365,7 @@ export function installMenuInjector(menuClass: typeof Menu, options: MenuInjecto
 		return null;
 	};
 
-	/** 按名单把不该出现的项摘掉（能拦的在 addItem 就拦了，这里兜住拦不住的） */
+	/** 按名单把不该出现的项移除（能拦的在 addItem 就拦了，这里兜住拦不住的） */
 	const dropHidden = (menu: MarkedMenu, ownTitles: string[], doc: Document | null): void => {
 		const scope = activeScope();
 		if (scope === null) return;
@@ -410,7 +410,7 @@ export function installMenuInjector(menuClass: typeof Menu, options: MenuInjecto
 
 		const title = probeMenuItemTitle(builder);
 		if (title !== null) {
-			// 记在菜单身上（含等一下会被名单拦下的那些）：实例那层补读 DOM 时要把它们并回来
+			// 记在菜单身上（含等一下会被名单拦截的那些）：实例那层补读 DOM 时要把它们并回来
 			rememberMenuTitle(menu, title);
 			const list = buffers.get(menu);
 			if (list) list.push(title);

@@ -80,7 +80,7 @@ export function registerCopyShortcut(
 		if (!isCopyShortcut(evt)) return;
 		if (!takeOverCopy(plugin.app, evt.target, actions)) return;
 
-		// 拦下这一次复制：浏览器别再往剪贴板写那段链接文字（图片已经放进去了）
+		// 拦截这一次复制：浏览器别再往剪贴板写那段链接文字（图片已经放进去了）
 		evt.preventDefault();
 		evt.stopPropagation();
 	};

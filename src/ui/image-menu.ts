@@ -153,7 +153,7 @@ export function copyMenuTitle(count: number): string {
  * - 「管理右键菜单」：**三个菜单里都给**。它就是这套管理功能的入口，
  *   哪个菜单里没有它，用户在那个菜单里就找不到北（2026-09 的反馈）。
  *
- * 开关一律"开着 = 显示"。**自己的项只受自己的开关控制，不走"按标题隐藏"那条路**
+ * 开关一律"开着 = 显示"。**自己的项只受自己的开关控制，不走"按标题隐藏"那种方式**
  * （见 menu-injector.ts 的 OWN_MENU_ITEM）。
  */
 export function ownMenuEntries(options: {
@@ -359,7 +359,7 @@ export function registerImageMenu(
 		})
 	);
 
-	// 入口二 / 三：图片菜单与文件夹菜单 —— 都在菜单将要显示时插我们的项（检测与隐藏也在这条路上）
+	// 入口二 / 三：图片菜单与文件夹菜单 —— 都在菜单将要显示时插我们的项（检测与隐藏也在这种方式上）
 	installMenuInjector(Menu, {
 		getSettings,
 		isArmed: () => armed,

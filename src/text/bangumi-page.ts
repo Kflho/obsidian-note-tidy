@@ -212,7 +212,7 @@ function divInner(html: string, className: string): string | null {
 	return html.slice(start);
 }
 
-/** 从一块 HTML 里抠出一条楼层；不是楼层（缺标题行 / 用户名）时返回 null */
+/** 从一块 HTML 里提取一条楼层；不是楼层（缺标题行 / 用户名）时返回 null */
 function parsePostSegment(segment: string, kind: PostKind): BangumiPost | null {
 	const header = segment.match(/<small>([\s\S]*?)<\/small>/i);
 	if (!header) return null;
@@ -312,7 +312,7 @@ export function extractBangumiPageUrls(html: string, currentUrl: string): string
  * 从已下载的讨论页 HTML 里取出所有楼层（主楼层 + 子回复，按页面顺序）。
  *
  * 贴贴计数在页面里是 `div.likes_grid` 加一段页面脚本（`data_likes_list`），
- * 这里根本不去读它 —— 网页导入那条路从源头就没有"贴贴"。
+ * 这里根本不去读它 —— 网页导入这条处理路径从源头就没有"贴贴"。
  */
 export function parseBangumiPage(html: string): BangumiPage {
 	const normalized = html.replace(/\r\n?/g, '\n');
