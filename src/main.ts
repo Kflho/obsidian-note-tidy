@@ -3,7 +3,7 @@ import { BatchRunner } from './batch';
 import { registerCommands } from './commands';
 import { DEFAULT_SETTINGS, ImageTransferSettingTab } from './settings';
 import type { ImageTransferSettings } from './settings';
-import { prewarmClipboard } from './image/clipboard';
+import { scheduleClipboardPrewarm } from './image/clipboard';
 import { ImageTasks } from './tasks';
 import { registerFileMenu } from './ui/menus';
 import { registerImageMenu, TIDY_IMAGES_LABEL } from './ui/image-menu';
@@ -21,14 +21,25 @@ import { selectionCountExtension } from './ui/selection-status';
  * 本段代码只做三件事：读设置、把各部件接起来、注册命令与右键菜单。
  */
 export default class ImageTransferPlugin extends Plugin {
-	settings!: ImageTransferSettings;
+	/**
+	 * 设置：磁盘读回来之前先用默认值。
+	 *
+	 * 各处都通过 `() => this.settings` 现取，所以装配阶段用默认值不影响功能，
+	 * 读回来之后 `loadSettings` 会把真实值合并进来。
+	 */
+	settings: ImageTransferSettings = { ...DEFAULT_SETTINGS };
+	/** 设置读取的进度：写盘前先等它，写入的是读回来的设置 */
+	private settingsLoaded: Promise<void> = Promise.resolve();
 	private tasks!: ImageTasks;
 	private selectionCount!: SelectionImageCount;
 	/** 左侧栏的「整理图片」图标（设置里关掉时只是隐藏，不重建） */
 	private ribbonEl: HTMLElement | null = null;
 
 	async onload() {
-		await this.loadSettings();
+		// 加载阶段只做同步装配：Obsidian 按插件计加载时间，超过 3 秒就在启动画面
+		// 提示「插件加载时间过长」并给出禁用按钮；磁盘读取受杀毒软件、同步盘、线程池排队影响，
+		// 可能卡到秒级（2026-12 用户报告的就是这条提示）。设置在后台读回，读回后统一刷一次显示。
+		this.settingsLoaded = this.loadSettings();
 
 		// 状态栏进度条目（初始为空，批量操作时才显示）
 		const statusBarItemEl = this.addStatusBarItem();
@@ -46,7 +57,7 @@ export default class ImageTransferPlugin extends Plugin {
 
 		// 批量任务外壳：互斥锁 + 通知屏蔽 + 状态栏进度
 		const notices = new NoticeSuppressor();
-		// 卸载时撤掉屏蔽与 MutationObserver：别把 body 上的类留给下一次加载
+		// 卸载时撤掉屏蔽与 MutationObserver，body 上的类一并清掉
 		this.register(() => { notices.dispose(); });
 		const runner = new BatchRunner(this.app, progress, notices);
 		this.tasks = new ImageTasks(this.app, () => this.settings, runner, progress, () => this.saveSettings());
@@ -68,22 +79,33 @@ export default class ImageTransferPlugin extends Plugin {
 		this.refreshRibbonIcon();
 
 		this.addSettingTab(new ImageTransferSettingTab(this.app, this));
-		// 剪贴板脚本先在后台空执行一次：系统判一份**没见过的脚本内容**要 10 秒（见
-		// image/clipboard.ts 文件头），这部分开销放在加载时处理，别让用户第一次点「复制图片」等
-		void prewarmClipboard();
+		// 剪贴板脚本的预热押到工作区就绪之后：它要拉起 powershell.exe，
+		// 进程创建与脚本判定的耗时不受插件控制（见 image/clipboard.ts 的 scheduleClipboardPrewarm）
+		this.register(scheduleClipboardPrewarm(this.app.workspace));
 	}
 
-	async loadSettings() {
-		const data = (await this.loadData()) as ImageTransferSettings | null;
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, data);
+	/** 读回设置；读失败时保留默认值，加载照常结束 */
+	async loadSettings(): Promise<void> {
+		try {
+			const data = (await this.loadData()) as ImageTransferSettings | null;
+			if (data) Object.assign(this.settings, data);
+		} catch (error) {
+			console.error('[note-tidy] 读取设置失败，本次使用默认设置', error);
+		}
+		this.refreshSettingsDependents();
 	}
 
 	async saveSettings() {
+		// 写盘前先等设置读回：写入的才是用户读进来的那一份
+		await this.settingsLoaded;
 		await this.saveData(this.settings);
-		// 面板里可能刚改了状态栏那个开关：立刻按新设置刷一次，不用等用户下次动选区
-		this.refreshSelectionCount();
-		// 左侧栏图标同理：开关一改立刻生效，不必重载插件
+		this.refreshSettingsDependents();
+	}
+
+	/** 设置到位或改完之后刷一次依赖设置的显示（左侧栏图标、状态栏选区计数） */
+	private refreshSettingsDependents(): void {
 		this.refreshRibbonIcon();
+		this.refreshSelectionCount();
 	}
 
 	/** 按设置显示 / 隐藏左侧栏那个「整理图片」图标 */
@@ -94,6 +116,7 @@ export default class ImageTransferPlugin extends Plugin {
 
 	/** 按编辑器里当前的选区刷新状态栏那一格（拿不到编辑器时当作"没有选中"） */
 	private refreshSelectionCount(): void {
+		if (!this.selectionCount) return;
 		const editor = this.app.workspace.activeEditor?.editor;
 		const selected = editor && editor.somethingSelected() ? editor.getSelection() : '';
 		this.selectionCount.update(selected);

@@ -68,14 +68,15 @@ npm test
 5. **单一数据源**：设置面板字段在 `settings/fields/`；规则出处与测试映射在 `bin/reference_docs/rule-registry.ts`；受管图片格式在 `image/constants.ts`。
 6. **稳定接口**：命令 ID、导出符号、设置字段名不改；改名要同步规则登记表、测试与迁移。
 7. **`src/text/` 不 import `obsidian`**：纯函数可在测试仓脱离 Obsidian 执行。
+8. **加载阶段只做同步装配**：`onload` 只接各部件、注册命令与菜单；设置先在内存里用默认值，后台读回（`saveSettings` 等读回再写盘）；剪贴板预热排到工作区就绪之后。Obsidian 按插件计加载时间，超过 3 秒就在启动画面提示「插件加载时间过长」并给出禁用按钮。
 
 ## 复制图片
 
 - 要能在文件夹里粘出文件，必须写 `CF_HDROP`；Electron 不暴露该格式，Windows 使用 `powershell.exe` 的 WinForms `DataObject`，macOS 使用 `osascript`。
-- PowerShell 用 `powershell.exe -NoProfile -NonInteractive -File`（STA）；不要用 `pwsh`。
+- PowerShell 用 `powershell.exe -NoProfile -NonInteractive -File`（STA）；`pwsh`（PowerShell 7）的 STA 与参数解析与它不同，因此这里只调用 `powershell.exe`。
 - 图文混排写 `CF_HTML` + `CF_UNICODETEXT`，不写文件列表；图片内嵌 data URI，超限才退回 `file:///`；混排不放位图。
 - 纯图片写文件列表，单张可加位图；不写文本格式，避免部分程序粘贴两次。
-- 脚本内容是常量，写到临时目录固定名，不重写；用户内容放在旁边 JSON/HTML/TXT 数据文件，路径 base64；插件加载时空执行一次预热；复制请求排队。
+- 脚本内容是常量，写到临时目录固定名，不重写；用户内容放在旁边 JSON/HTML/TXT 数据文件，路径 base64；工作区就绪之后空执行一次预热（`scheduleClipboardPrewarm` → `prewarmClipboard`）；复制请求排队。
 - Windows 写 HTML 用 Win32 `SetClipboardData`，打开 → 清空 → 写入整段重试；`CF_HTML` 偏移按字节、补零到 10 位。
 
 ## 粘贴与菜单

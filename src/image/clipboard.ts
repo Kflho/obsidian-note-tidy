@@ -37,8 +37,10 @@ import * as path from 'path';
  * 2. **用户内容全部放在旁边的数据文件**：这次要复制哪些图 / HTML / 纯文本由
  *    `note-tidy-clipboard.json`、`.html`、`.txt` 三个固定名文件送进去（路径经 `-PayloadPath`
  *    参数传入，命令行因此也恒定），执行完即删；
- * 3. **插件加载时先空执行一次**（`prewarmClipboard`）：万一系统把结论作废了（换了病毒库），
- *    那 10 秒也发生在后台，用户点「复制图片」时不再等。
+ * 3. **工作区就绪之后空执行一次**（`scheduleClipboardPrewarm` → `prewarmClipboard`）：
+ *    万一系统把结论作废了（换了病毒库），那 10 秒也发生在后台，用户点「复制图片」时不再等。
+ *    这件事排在加载阶段之外：拉起子进程的耗时不受插件控制，而 Obsidian 按插件计加载时间
+ *    （超过 3 秒就在启动画面提示「插件加载时间过长」）。
  *
  * ## 为什么不只用 `Set-Clipboard -Path`
  *
@@ -174,7 +176,7 @@ export const PREWARM_PAYLOAD: ClipboardPayload = { mode: 'noop', files: [], bitm
  * C# 那段用的是 `@'…'@` here-string，`'@` 必须顶在行首。
  *
  * 改这个字符串 = 换一份新内容 = 下一次复制要重新等一次 10 秒（预热会替用户等掉）。
- * 因此只能改"非改不可"的地方，不要把变量写进来。
+ * 因此只改"非改不可"的地方；变量一律放进旁边的数据文件。
  */
 export function clipboardWorkerScript(): string {
 	return [
@@ -236,7 +238,7 @@ export function clipboardWorkerScript(): string {
 		'					$written = $true',
 		'				}',
 		'			} catch {',
-		'				# 这一轮没写成就等一会儿再试，别把半份内容留在剪贴板里',
+		'				# 这一轮没写成就等一会儿再试；剪贴板只写入整份内容',
 		'			} finally {',
 		'				[NoteTidyClip]::CloseClipboard() | Out-Null',
 		'			}',
@@ -434,10 +436,12 @@ export function copyImageFiles(
 }
 
 /**
- * 插件加载后先在后台空执行一次工作脚本。
+ * 插件启动后在后台空执行一次工作脚本。
  *
- * 系统对**新脚本内容**的判定要 10 秒（见文件头），而那笔账不该算在用户第一次复制头上：
+ * 系统对**新脚本内容**的判定要 10 秒（见文件头）。这 10 秒放在用户第一次「复制图片」之前：
  * 本段代码先执行一次，把"这份字节已经判过"的结论放进系统缓存里。失败无所谓 —— 复制时还会再执行。
+ *
+ * 调用时机见 `scheduleClipboardPrewarm`：工作区就绪之后，不在插件加载阶段。
  */
 export function prewarmClipboard(platform: string = process.platform): Promise<void> {
 	if (platform !== 'win32') return Promise.resolve();
@@ -445,6 +449,67 @@ export function prewarmClipboard(platform: string = process.platform): Promise<v
 		const command = workerCommand(PREWARM_PAYLOAD, fixedScriptPath(), fixedPayloadPath());
 		await execute(command);
 	}).catch(() => undefined);
+}
+
+/** 工作区就绪之后再等这么久才预热（毫秒）：留给启动阶段收尾，避免与它争用资源 */
+export const PREWARM_DELAY_MS = 2000;
+
+/** 排定预热要用到的最小接口（Obsidian 传 `workspace`，测试里传替身） */
+export interface PrewarmHost {
+	/** 工作区就绪时调一次回调（Obsidian 是 `workspace.onLayoutReady`） */
+	onLayoutReady?: (callback: () => void) => void;
+}
+
+export interface PrewarmScheduleOptions {
+	/** 真正的预热动作（默认 `prewarmClipboard`） */
+	prewarm?: () => Promise<void>;
+	/** 延时排程（默认 `window.setTimeout`） */
+	setTimer?: (callback: () => void, delayMs: number) => number;
+	/** 撤掉排程（默认 `window.clearTimeout`） */
+	clearTimer?: (timerId: number) => void;
+}
+
+/**
+ * 把预热排到工作区就绪之后（延迟见 `PREWARM_DELAY_MS`）。
+ *
+ * 预热要拉起 powershell.exe / osascript：进程创建、脚本判定这类耗时不受插件控制
+ * （Windows Defender 对新脚本内容要判一次，本机实测 10 秒），放在加载阶段会拖长
+ * Obsidian 给每个插件计的加载时间 —— 超过 3 秒，启动画面就提示「插件加载时间过长」
+ * 并给出禁用按钮。所以加载阶段只做同步装配，预热一律排到这里。
+ *
+ * @returns 取消函数（插件卸载时调用；卸载之后这次预热随之作废）
+ */
+export function scheduleClipboardPrewarm(
+	host: PrewarmHost,
+	options: PrewarmScheduleOptions = {}
+): () => void {
+	// 工作区没给这个接口（或还没就绪）：返回空操作函数，下一次启动再排
+	if (typeof host.onLayoutReady !== 'function') return () => undefined;
+
+	const prewarm = options.prewarm ?? prewarmClipboard;
+	const setTimer = options.setTimer ?? ((callback, delayMs) => window.setTimeout(callback, delayMs));
+	const clearTimer = options.clearTimer ?? (timerId => window.clearTimeout(timerId));
+
+	let timer: number | null = null;
+	let cancelled = false;
+	/** 只排一次：就绪回调在弹窗（popout）等场景可能重复触发 */
+	let scheduled = false;
+	host.onLayoutReady(() => {
+		if (cancelled || scheduled) return;
+		scheduled = true;
+		timer = setTimer(() => {
+			timer = null;
+			void prewarm();
+		}, PREWARM_DELAY_MS);
+	});
+
+	return () => {
+		cancelled = true;
+		if (timer !== null) {
+			clearTimer(timer);
+			timer = null;
+		}
+	};
 }
 
 /** 写脚本 / 写参数 / 执行命令 / 删参数：一笔复制的全部动作 */
