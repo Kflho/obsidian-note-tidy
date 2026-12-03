@@ -20,7 +20,7 @@ npm --prefix src run dev     # 开发监听，重建后同步到插件目录
 npm --prefix src run build   # tsc + esbuild，输出 bin/exports/ 并同步插件目录
 npm --prefix src run deploy  # 只复制 main.js / manifest.json / styles.css
 npm --prefix src run lint    # ESLint
-npm --prefix src run version # 更新 manifest.json 与 versions.json
+npm --prefix src version patch --no-git-tag-version   # 更新 manifest.json 与 versions.json（npm 默认会自建 v 前缀 tag 与提交，与下面「不带 v」的规则冲突）
 ```
 
 测试不在本仓：`kf-development-project/obsidian-note-tidy-test`（私有测试仓，`src/`、`bin/`、`node_modules/` 用 junction 指回本仓）。
@@ -99,7 +99,7 @@ npm test
 
 - GitHub `Kflho/obsidian-note-tidy` 同时是源码仓与发布仓，`origin` 指向它；发版在 tag 上由 Release 工作流构建三个资产。
 - remote 用 SSH：`ssh://git@ssh.github.com:443/Kflho/obsidian-note-tidy.git`。
-- 流程：`npm --prefix src version patch`（同步 `manifest.json` 与 `versions.json`）→ 提交版本号 → `npm run build` → `git push origin main` → `git tag <版本号>`（不带 `v`）→ `git push origin <版本号>`。
+- 流程：`npm --prefix src version patch --no-git-tag-version`（同步 `manifest.json` 与 `versions.json`）→ 提交版本号 → `npm run build` → `git push origin main` → `git tag <版本号>`（不带 `v`）→ `git push origin <版本号>`。
 - `release.json` 的 `mode` 是 `single-repo`：这类仓不通过 `release.py` 做拆分发布，使用上面的 git 流程。
 - 不手动 `gh release create`；手动建的 release 没有 attestation。
 
