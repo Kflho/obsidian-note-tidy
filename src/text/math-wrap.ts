@@ -703,8 +703,8 @@ function formatPrepared(
 	let cursor = 0;
 	for (const [from, to] of stretches) {
 		const start = toOriginal((atoms[from] as Atom).start);
-		// 别用 atom 的文字去拼：算式段两侧可能有空格 atom（`附录 A矩阵` 里补出来的那一格），
-		// 而且 atom 的位置在补过空格之后与原文有偏移 —— 一律在**原文**上截取，位置最准
+		// 一律在**原文**上截取：atom 的文字在算式段两侧会多出空格 atom（`附录 A矩阵` 里补出来的那一格），
+		// 而且 atom 的位置在补过空格之后与原文有偏移 —— 原文的位置最准
 		const end = toOriginal((atoms[to - 1] as Atom).end);
 		out += line.substring(cursor, start) + renderStretch(line.substring(start, end));
 		cursor = end;

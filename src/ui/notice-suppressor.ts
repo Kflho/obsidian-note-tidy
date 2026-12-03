@@ -84,7 +84,7 @@ export class NoticeSuppressor {
 		}
 	}
 
-	/** 插件卸载：撤掉屏蔽与观察者，别把 body 上的类与隐藏记号留给下一次加载 */
+	/** 插件卸载：撤掉屏蔽与观察者，body 上的类与隐藏记号一并清掉 */
 	dispose(): void {
 		this.cancelLeftoverTimer();
 		this.releaseBody();

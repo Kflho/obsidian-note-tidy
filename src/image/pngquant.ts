@@ -29,7 +29,7 @@ import { existsSync } from 'fs';
  *
  * - **只支持 PNG**：喂 JPEG 之类进去它会报错退出，所以非 PNG 源在计划阶段就被挡掉（见 `shouldConvertFile`）；
  * - **质量档是 `min-max` 字符串**（`65-80`），不是我们那套 0–100 的单值；
- * - **退出码非 0 一律当"别用这次结果"**：质量达不到 `min` 时它会原样吐 24-bit PNG 并 `exit 99`
+ * - **退出码非 0 一律按原图处理**：质量达不到 `min` 时它会原样吐 24-bit PNG 并 `exit 99`
  *   （[官方说明](https://pngquant.org/) "won't be saved … will exit with status code 99"），
  *   那正是"压不动、留着原图"的信号 —— 与 Image Converter 的 `code !== 0 → 抛错 → 原图`
  *   是同一个结果。
@@ -42,7 +42,7 @@ export interface PngquantSettings {
 	quality: string;
 }
 
-/** 探测一次最多等多久（进程卡住时别把整批拖死） */
+/** 探测一次最多等多久（进程卡住时按探测失败处理，整批继续） */
 const PROBE_TIMEOUT_MS = 5000;
 
 /** 设置里留空时先按这个命令名找（交给系统按 `PATH` 解析，Windows 上会补 `.exe`） */
@@ -218,7 +218,7 @@ export const runPngquant: PngquantRunner = async (settings, bytes, args) => {
 	});
 };
 
-/** 同一个可执行文件只唠叨一次：一批几十张图共用一句提示，别把控制台刷满 */
+/** 同一个可执行文件只唠叨一次：一批几十张图共用一句提示，控制台只出一条 */
 function warnOnce(executable: string, message: string, err: unknown): void {
 	if (warned.has(executable)) return;
 	warned.add(executable);
@@ -228,7 +228,7 @@ function warnOnce(executable: string, message: string, err: unknown): void {
 /**
  * 执行一次 `<候选> --version`：能起来、退出码 0、stdout 有内容才算找到。
  *
- * 超时保底 5 秒（进程卡住时别把整批拖死）；计时器 `unref()`，不挡着进程退出（测试里尤其重要）。
+ * 超时保底 5 秒（进程卡住时按探测失败处理，整批继续）；计时器 `unref()`，不挡着进程退出（测试里尤其重要）。
  */
 async function probeOne(executable: string): Promise<PngquantProbeResult | null> {
 	return await new Promise<PngquantProbeResult | null>((resolve) => {

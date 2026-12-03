@@ -60,7 +60,7 @@ function hiddenHint(detectedNow: boolean): string {
 export class MenuManageModal extends Modal {
 	private hidden: HiddenItems;
 	private ownItems: Record<OwnItemKey, boolean>;
-	/** 首屏渲染期间别把 setValue 当成用户操作（有些控件版本会回调 onChange） */
+	/** 首屏渲染期间忽略 setValue 的回调（有些控件版本会回调 onChange） */
 	private rendering = true;
 
 	constructor(app: App, private readonly config: MenuManageModalOptions) {

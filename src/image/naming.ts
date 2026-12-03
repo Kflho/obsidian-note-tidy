@@ -98,8 +98,8 @@ export function buildVaultBasenameMap(app: App): Map<string, string> {
  * 转格式之后（`img.png` → `img.webp`，见 `image/convert.ts`）也要用同一套规则重算一次。
  */
 export function vaultPathFor(folder: string, fileName: string): string {
-	// 先自己去掉首尾斜杠，别指望 normalizePath 保底：根目录（`/`）与"没有附件夹"（`''`）
-	// 必须生成同一种形态，否则"这个路径有没有被占用"的检查会两处不一致
+	// 先自己去掉首尾斜杠：normalizePath 对根目录（`/`）与"没有附件夹"（`''`）的返回值不同形态，
+	// 而这两种情况必须生成同一种路径形态，否则"这个路径有没有被占用"的检查会两处不一致
 	const clean = folder.replace(/^\/+|\/+$/g, '');
 	return normalizePath(clean === '' ? fileName : `${clean}/${fileName}`);
 }

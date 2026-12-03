@@ -172,7 +172,7 @@ export function applyIndentPrefix(text: string, prefix: string): string {
  * 正文那一格就并入光标这一层 —— 这正是"光标缩进是多少，粘完就是多少"，2026-09 用户报告的
  * "稳定多一层"）。
  *
- * ⚠️ 别改成"前缀 + 原文"直接相加：正文行自己已经带着「消息正文缩进」，
+ * ⚠️ 前缀按"前缀 + 原文"直接相加时，正文行自己已经带着「消息正文缩进」，
  * 加出来就永远比光标处多一层。
  */
 export function placeBlockAt(text: string, prefix: string): string {
