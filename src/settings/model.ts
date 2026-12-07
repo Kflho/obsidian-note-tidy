@@ -76,7 +76,7 @@ export interface ImageTransferSettings {
 	 * 同时转成 `vaultConvertFormat`）并写好链接，一次粘贴多张也不会漏。
 	 *
 	 * 其他插件的自动粘贴并发执行，一批图同时算输出名，重名时后写的丢图，
-	 * 处理见 `bin/reference_docs/rule-registry.ts` 的 `image.paste-images`。
+	 * 处理见 `docs/reference_docs/rule-registry.ts` 的 `image.paste-images`。
 	 * 关掉这一项就交回其他插件与 Obsidian 自己的处理，本插件只补文本与尺寸。
 	 */
 	takeOverImagePaste: boolean;
@@ -381,7 +381,7 @@ export function resolveConvertPlan(settings: {
 /**
  * 粘贴后自动处理的项（设置面板「图片 → 粘贴」那一组）。
  *
- * 三项各自受自己的开关控制，互不牵连；处理规则见 `bin/reference_docs/rule-registry.ts` 的
+ * 三项各自受自己的开关控制，互不牵连；处理规则见 `docs/reference_docs/rule-registry.ts` 的
  * `cross.auto-fix-paste`。
  */
 export interface PasteFixPlan {

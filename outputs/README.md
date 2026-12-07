@@ -1,4 +1,4 @@
-# bin/exports：交付包（构建生成）
+# outputs：交付包（构建生成）
 
 这个目录是**给 Obsidian 安装 / GitHub Release 用的三件套**，由构建生成，不是源码：
 
@@ -8,7 +8,7 @@
 | `manifest.json` | 构建时从仓库根复制 | 根上那份是**源**（版本号、描述是手改的；Obsidian 校验 / 社区目录固定读根路径） |
 | `styles.css` | 构建时从 `src/styles.css` 复制 | `src/styles.css` 是**源**；插件运行时从插件目录读这个名字 |
 
-- `bin/exports/` 自己**不是**插件目录：安装时把这三件套放进
+- `outputs/` 自己**不是**插件目录：安装时把这三件套放进
   `<vault>/.obsidian/plugins/note-tidy/`；本机同步由 `src/scripts/deploy.mjs` 做
   （`npm run build` / `npm run dev` 后自动）。
 - 根上的 `manifest.json` 不能删：Obsidian 社区插件校验固定读根路径；删了 `npm run build`

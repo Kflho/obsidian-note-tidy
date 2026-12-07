@@ -10,8 +10,8 @@
     "README.md",
     "README.zh-CN.md",
     ".github/workflows/release.yml",
-    "bin/exports/main.js",
-    "bin/exports/styles.css"
+    "outputs/main.js",
+    "outputs/styles.css"
   ],
   "exclude": []
 }

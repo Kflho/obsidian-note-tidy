@@ -9,7 +9,7 @@
 		"README.md",
 		"LICENSE",
 		".github/workflows/release.yml",
-		"bin/exports/main.js",
-		"bin/exports/styles.css"
+		"outputs/main.js",
+		"outputs/styles.css"
 	]
 }

@@ -1415,7 +1415,7 @@ export class ImageTasks implements TaskActions {
 	 *
 	 * 粘贴可能分几次写入编辑器（逐张存盘 / 转码，每存好一张才插一条链接），
 	 * 所以由 `ui/paste-watch.ts` 的等待表在每次变化后重新调用；已有尺寸的图片不再改动，
-	 * 重复执行是幂等的。规则见 `bin/reference_docs/rule-registry.ts` 的 `image.paste-size`。
+	 * 重复执行是幂等的。规则见 `docs/reference_docs/rule-registry.ts` 的 `image.paste-size`。
 	 *
 	 * @returns 内容是否有改动
 	 */
@@ -1445,7 +1445,7 @@ export class ImageTasks implements TaskActions {
 	 * 粘贴图片：本插件接管这次粘贴，把剪贴板里的图片一张一张存进附件夹
 	 * （名字不重复、同时转成目标格式），再把剪贴板的文字与图片链接写进正文，最后处理一次粘贴范围。
 	 *
-	 * 接管理由与重名丢图问题的处理记录在 `bin/reference_docs/rule-registry.ts` 的 `image.paste-images`。
+	 * 接管理由与重名丢图问题的处理记录在 `docs/reference_docs/rule-registry.ts` 的 `image.paste-images`。
 	 *
 	 * 写回用编辑器自己的接口（`replaceRange`），**不写盘**：撤销一次即可回退。
 	 * 导入外部图片 / 排版 / 套用默认尺寸三项与其他插件的粘贴共用同一套开关（`pasteFixPlanFrom`），

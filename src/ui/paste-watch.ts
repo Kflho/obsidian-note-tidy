@@ -10,7 +10,7 @@ import { isCopyingImages } from '../image/clipboard';
  *
  * 粘贴范围由粘贴前的光标位置与粘贴后的光标位置确定，因此不必判断
  * "一条消息的正文到哪儿结束"，也不会改动笔记其余部分。处理规则登记在
- * `bin/reference_docs/rule-registry.ts` 的 `cross.auto-fix-paste`。
+ * `docs/reference_docs/rule-registry.ts` 的 `cross.auto-fix-paste`。
  *
  * ## 流程
  *

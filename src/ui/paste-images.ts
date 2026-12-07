@@ -1,7 +1,7 @@
 /**
  * 「粘贴图片」：剪贴板里的图片文件由本插件自己接管。
  *
- * 接管理由与重名丢图的问题见 `bin/reference_docs/rule-registry.ts` 的 `image.paste-images`。
+ * 接管理由与重名丢图的问题见 `docs/reference_docs/rule-registry.ts` 的 `image.paste-images`。
  * 本模块按笔记里已有的命名规则一张一张存盘，名字不重复。
  *
  * ## 分工

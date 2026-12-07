@@ -1,7 +1,7 @@
 # data：中间产物
 
-data 目录放**可以重新生成的中间产物**，与源码（`src/`）、交付包（`bin/exports/`）、参考资料
-（`bin/reference_docs/`）分开：
+data 目录放**可以重新生成的中间产物**，与源码（`src/`）、交付包（`outputs/`）、参考资料
+（`docs/reference_docs/`）分开：
 
 | 路径 | 谁写 | 说明 |
 | --- | --- | --- |

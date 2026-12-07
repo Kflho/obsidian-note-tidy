@@ -17,7 +17,7 @@ Note Tidy（`note-tidy`）：Obsidian 桌面插件，负责图片整理与文本
 ```bash
 npm --prefix src install     # 安装依赖（npm 工程根在 src/）
 npm --prefix src run dev     # 开发监听，重建后同步到插件目录
-npm --prefix src run build   # tsc + esbuild，输出 bin/exports/ 并同步插件目录
+npm --prefix src run build   # tsc + esbuild，输出 outputs/ 并同步插件目录
 npm --prefix src run deploy  # 只复制 main.js / manifest.json / styles.css
 npm --prefix src run lint    # ESLint
 npm --prefix src version patch --no-git-tag-version   # 更新 manifest.json 与 versions.json（npm 默认会自建 v 前缀 tag 与提交，与下面「不带 v」的规则冲突）
@@ -35,7 +35,7 @@ npm test
 - 源码仓库：本仓；`origin` 指向 `Kflho/obsidian-note-tidy`（同一个仓也接发布，见「发布」）。
 - 测试仓库：`kf-development-project/obsidian-note-tidy-test`。
 - 插件目录：`<vault>/.obsidian/plugins/note-tidy/`，只放运行文件：`main.js`、`manifest.json`、`styles.css`、Obsidian 自己写的 `data.json`。
-- 构建：`src/scripts/esbuild.config.mjs` 把 `src/main.ts` 打成 `bin/exports/main.js`；`build` 再复制根 `manifest.json` 与 `src/styles.css`。
+- 构建：`src/scripts/esbuild.config.mjs` 把 `src/main.ts` 打成 `outputs/main.js`；`build` 再复制根 `manifest.json` 与 `src/styles.css`。
 - 部署：`src/scripts/deploy.mjs` 读 `OBSIDIAN_PLUGIN_DIR`，未设置则读根目录 `deploy.local.json`；目录不存在时跳过，不阻断构建。
 - 桌面端：`isDesktopOnly: true`；文件读写依赖 Node `fs`。
 
@@ -45,8 +45,8 @@ npm test
 | --- | --- |
 | `src/` | 插件源码与 npm 工程：`text/`、`image/`、`ui/`、`settings/`、`scripts/` |
 | `src/scripts/` | 构建、部署、发版、lint 配置 |
-| `bin/exports/` | 构建交付包：`main.js` + `manifest.json` + `styles.css`；`README` 说明来由 |
-| `bin/reference_docs/` | 调研、设计记录、`rule-registry.ts` 与生成的规则登记表 |
+| `outputs/` | 构建交付包：`main.js` + `manifest.json` + `styles.css`；`README` 说明来由 |
+| `docs/reference_docs/` | 调研、设计记录、`rule-registry.ts` 与生成的规则登记表 |
 | `dev/` | 本机草稿、日志（gitignore） |
 | `data/` | 中间产物（gitignore） |
 | 根 | `manifest.json` / `versions.json` 必须留根；`README.md` / `LICENSE` / `CLAUDE.md` 入口文档 |
@@ -65,7 +65,7 @@ npm test
 2. **保护区**：frontmatter、围栏/缩进代码块、GFM 表格、行内代码、已有 `$…$` 不碰；公式识别只在 `text/inline-scan.ts`，行级判断用 `mathOpaqueLines`。
 3. **不替作者补删**：只做规则明说的事；没有改动就返回原内容，`tasks.ts` 据此跳过写盘。
 4. **图片名全库唯一**：新名字只由 `image/naming.ts` 的 `generateUniqueTargetPath` 生成；调用方必须传全库文件名表。
-5. **单一数据源**：设置面板字段在 `settings/fields/`；规则出处与测试映射在 `bin/reference_docs/rule-registry.ts`；受管图片格式在 `image/constants.ts`。
+5. **单一数据源**：设置面板字段在 `settings/fields/`；规则出处与测试映射在 `docs/reference_docs/rule-registry.ts`；受管图片格式在 `image/constants.ts`。
 6. **稳定接口**：命令 ID、导出符号、设置字段名不改；改名要同步规则登记表、测试与迁移。
 7. **`src/text/` 不 import `obsidian`**：纯函数可在测试仓脱离 Obsidian 执行。
 8. **加载阶段只做同步装配**：`onload` 只接各部件、注册命令与菜单；设置先在内存里用默认值，后台读回（`saveSettings` 等读回再写盘）；剪贴板预热排到工作区就绪之后。Obsidian 按插件计加载时间，超过 3 秒就在启动画面提示「插件加载时间过长」并给出禁用按钮。
@@ -105,6 +105,6 @@ npm test
 
 ## 参考
 
-- 规则与测试映射：`bin/reference_docs/rule-registry.ts`、`bin/reference_docs/规则登记表.md`。
-- 用户文档：`README.md`、`bin/exports/README*.md`。
+- 规则与测试映射：`docs/reference_docs/rule-registry.ts`、`docs/reference_docs/规则登记表.md`。
+- 用户文档：`README.md`、`outputs/README*.md`。
 - 测试仓：`kf-development-project/obsidian-note-tidy-test`。

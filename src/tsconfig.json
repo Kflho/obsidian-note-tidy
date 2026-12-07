@@ -31,6 +31,6 @@
 	},
 	"include": [
 		"./**/*.ts",
-		"../bin/reference_docs/rule-registry.ts"
+		"../docs/reference_docs/rule-registry.ts"
 	]
 }

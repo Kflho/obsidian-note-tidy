@@ -21,7 +21,7 @@
  * - `partial`：实现了，但有已知偏差（`note` 里写明差在哪）；
  * - `spec-only`：规范里有这一项，代码里没有对应实现（`note` 里写明现状）。
  *
- * `bin/reference_docs/规则登记表.md` 由本文件生成（`node test/run-tests.mjs --update-rules-doc`）。
+ * `docs/reference_docs/规则登记表.md` 由本文件生成（`node test/run-tests.mjs --update-rules-doc`）。
  *
  * 只被测试与文档生成用到，不进 main.js —— 所以这里可以放心 import node 内置模块。
  */
@@ -1129,7 +1129,7 @@ export const RULE_SECTIONS: RuleSection[] = [
 /** 平面化：所有规则（测试与文档都按这个顺序） */
 export const ALL_RULES: RuleRecord[] = RULE_SECTIONS.flatMap(section => section.rules);
 
-/** 生成 `bin/reference_docs/规则登记表.md` 的内容（纯函数，测试与生成器共用一份） */
+/** 生成 `docs/reference_docs/规则登记表.md` 的内容（纯函数，测试与生成器共用一份） */
 export function renderRuleRegistryDoc(): string {
 	const lines: string[] = [
 		'# 规则登记表',
