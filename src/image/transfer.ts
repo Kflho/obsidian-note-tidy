@@ -3,7 +3,7 @@ import * as fs from 'fs/promises';
 import * as path from 'path';
 import { getTargetAttachmentFolder } from './attachment-folder';
 import type { AttachmentLocationSettings } from './attachment-folder';
-import { externalImageRe } from './constants';
+import { dataImageRe, externalImageRe } from './constants';
 import { convertImageBytes, convertPlanFrom, plannedExtension } from './convert';
 import type { ConvertPlan } from './convert';
 import { resolvePhysicalPath } from './external-path';
@@ -16,7 +16,54 @@ import type { ImageNamingSettings } from './naming';
  * 笔记里的 `![说明](file:///D:/图.png)` 这类链接指向磁盘上的绝对路径：
  * Obsidian 在别的机器 / 别的盘符下读不到它，图片等于丢了。
  * 本段代码把文件**复制**进仓库的附件夹，再把链接换成内部双链 `![[新名字]]`。
+ *
+ * 另一类是 base64 data URI（`![说明](data:image/webp;base64,…)`）。在编辑器里复制
+ * "文字 + 图片"再粘回笔记时，Obsidian 的 HTML 转换只把 png / jpeg 的 data URI 存成附件，
+ * webp 等格式原样写进正文，链接目标就是几十 KB 的 base64。两类链接走同一条导入流程。
  */
+
+/** data URI 的 MIME → 扩展名；不在表里的格式保持原样 */
+const DATA_IMAGE_EXTENSION: Record<string, string> = {
+	'image/png': 'png',
+	'image/jpeg': 'jpg',
+	'image/jpg': 'jpg',
+	'image/gif': 'gif',
+	'image/webp': 'webp',
+	'image/bmp': 'bmp',
+	'image/avif': 'avif',
+	'image/heic': 'heic',
+	'image/heif': 'heic',
+};
+
+/** 单张 data URI 的解码上限。超过这个大小保持原样，避免一次粘贴长时间占用编辑器。 */
+export const MAX_DATA_IMAGE_BYTES = 32 * 1024 * 1024;
+
+/** data URI 的解码结果。`name` 只用于提供扩展名，最终文件名由命名预设生成。 */
+export interface DecodedDataImage {
+	name: string;
+	bytes: ArrayBuffer;
+}
+
+/**
+ * 把 `data:image/…;base64,…` 解成可导入的字节。
+ *
+ * 只接受受管位图的 MIME（清单见 `DATA_IMAGE_EXTENSION`）。格式无法识别、内容为空、
+ * 或解码后超过 `MAX_DATA_IMAGE_BYTES` 时返回 null，调用方保持原样。
+ */
+export function decodeDataImage(uri: string): DecodedDataImage | null {
+	const match = /^data:(image\/[a-z0-9.+-]+);base64,([a-z0-9+/=]+)$/i.exec(uri);
+	if (!match) return null;
+	const extension = DATA_IMAGE_EXTENSION[match[1]!.toLowerCase()];
+	if (!extension) return null;
+
+	// 先按 base64 字符串的长度做上限检查，避免为超大字符串分配内存
+	if (match[2]!.length > Math.ceil(MAX_DATA_IMAGE_BYTES / 3) * 4) return null;
+	const buffer = Buffer.from(match[2]!, 'base64');
+	if (buffer.byteLength === 0 || buffer.byteLength > MAX_DATA_IMAGE_BYTES) return null;
+
+	const bytes = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength);
+	return { name: `pasted-image.${extension}`, bytes };
+}
 
 /** 导入功能需要的设置项（结构子集，避免依赖 settings/） */
 export interface TransferSettings extends AttachmentLocationSettings, ImageNamingSettings {
@@ -97,10 +144,10 @@ export async function importImageBytes(
 }
 
 /**
- * 处理**一段文本**里的外部绝对路径图片：复制进仓库 + 换成内部双链。
+ * 处理**一段文本**里需要导入的图片：外部绝对路径与 base64 data URI，都写入仓库、换成内部双链。
  *
  * 这是导入功能的真正内核：`transferExternalImages` 读整篇笔记调它，再写回去；
- * 「排版选中的内容」直接把选中的那段交给它（不必碰文件）。
+ * 「排版选中的内容」与粘贴自动修复直接把选中的那段交给它（不必碰文件）。
  *
  * 单张图失败不影响其余图片（各自 try/catch，只打日志）。
  *
@@ -120,8 +167,9 @@ export async function transferImagesInText(
 	const originalContent = content;
 	const created: TFile[] = [];
 	const matches = Array.from(content.matchAll(externalImageRe()));
+	const dataMatches = Array.from(content.matchAll(dataImageRe()));
 
-	if (matches.length === 0) return { content, changed: false, created };
+	if (matches.length === 0 && dataMatches.length === 0) return { content, changed: false, created };
 
 	const currentAttachFolder = await getTargetAttachmentFolder(app, settings, file);
 	const rp = reservedPaths ?? new Map<string, string>();
@@ -178,12 +226,39 @@ export async function transferImagesInText(
 		}
 	}
 
+	// data URI 图片走同一条导入流程，依次解码、按命名预设存盘、替换为内部链接。
+	// data URI 没有文件名，扩展名取自 MIME；最终文件名仍由 `importImageBytes` 按命名预设生成。
+	for (const match of dataMatches) {
+		const fullMatch = match[0];
+		const decoded = decodeDataImage(match[2] ?? '');
+		if (!decoded) continue;
+
+		try {
+			const imported = await importImageBytes(
+				app,
+				settings,
+				currentAttachFolder,
+				decoded,
+				plan,
+				rp,
+				rbn
+			);
+			created.push(imported);
+
+			// `![|300](data:…)` 这种写法里的竖线不是说明文字的一部分，去掉它（与外部路径的处理一致）
+			const altText = (match[1] ?? '').replace(/^\|/, '');
+			content = content.replace(fullMatch, `![[${imported.name}${altText ? `|${altText}` : ''}]]`);
+		} catch (err) {
+			console.error('❌ 处理 data URI 图片时出错', err);
+		}
+	}
+
 	return { content, changed: content !== originalContent, created };
 }
 
 /**
- * 远程图片导入：Bangumi 网页里的正文图片是 `https://…jpg`，聊天记录那一项
- * `transferImagesInText` 只处理 `file:///…` / 盘符路径，所以这里补一条**只给网页导入用**的入口。
+ * 远程图片导入：Bangumi 网页里的正文图片是 `https://…jpg`，而 `transferImagesInText`
+ * 只处理外部路径与 data URI，所以这里补一条**只给网页导入用**的入口。
  *
  * 不把这个逻辑放进 `transferImagesInText`：那种方式会在整库排版 / 粘贴时执行，
  * 不能让普通排版突然去下载全库的远程图片。

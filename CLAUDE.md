@@ -4,7 +4,7 @@ Note Tidy（`note-tidy`）：Obsidian 桌面插件，负责图片整理与文本
 
 ## 功能
 
-- 图片：外部路径图片导入为 `![[...]]`、乱码改名、设置尺寸、跨文件夹引用、清理未引用图片。
+- 图片：外部路径与 base64 data URI 图片导入为 `![[...]]`、乱码改名、设置尺寸、跨文件夹引用、清理未引用图片。
 - 文本：纯文本公式转 `$…$`、LaTeX 排版、中英/数字/公式空格、标点宽度、行首缩进、块标记、列表编号、标题级别、标签归位与排序、板块排序、QQ/微信聊天记录排版。
 - 粘贴：Ctrl+V 只排版粘贴范围，输出纯内容（不含用户名、日期、时间，消息间不空行）；编辑器右键「粘贴为聊天记录」输出完整格式。
 - 快速修复：一条命令完成「导入外部图片 + 修整篇排版」；粘贴自动处理分导入外部图片、排版、套用默认尺寸三个开关，只改粘贴范围。
@@ -23,7 +23,7 @@ npm --prefix src run lint    # ESLint
 npm --prefix src version patch --no-git-tag-version   # 更新 manifest.json 与 versions.json（npm 默认会自建 v 前缀 tag 与提交，与下面「不带 v」的规则冲突）
 ```
 
-测试不在本仓：`kf-development-project/obsidian-note-tidy-test`（私有测试仓，`src/`、`bin/`、`node_modules/` 用 junction 指回本仓）。
+测试不在本仓：`kf-development-project/obsidian-note-tidy-test`（私有测试仓，`src/`、`docs/`、`node_modules/` 用 junction 指回本仓）。
 
 ```bash
 cd <test-repo>

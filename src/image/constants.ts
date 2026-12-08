@@ -58,6 +58,20 @@ export function unescapeTableTarget(raw: string): string {
 }
 
 /**
+ * Base64 data URI 图片（`![说明](data:image/webp;base64,…)`）。
+ *
+ * 从编辑器里复制"文字 + 图片"再粘回笔记时会出现这种链接。Obsidian 把剪贴板里的 HTML
+ * 转成 Markdown 时，只把 png / jpeg 的 data URI 存成附件；webp 等格式原样写进正文，
+ * 链接目标就是几十 KB 的 base64（2026-12 用户报告为"图片被命名成超长文字"）。
+ * 粘贴自动处理按这条规则把它们导入附件夹，见 `image/transfer.ts` 的 `transferImagesInText`。
+ *
+ * 每次调用新建，理由见 `wikiEmbedRe`。
+ */
+export function dataImageRe(): RegExp {
+	return /!\[([^\]]*)\]\((data:image\/(?:png|jpe?g|gif|webp|bmp|avif|heic|heif);base64,[a-z0-9+/=]+)\)/gi;
+}
+
+/**
  * 指向磁盘绝对路径的外部图片：`![说明](file:///D:/图.png)`、`![说明](D:\图.png)`。
  * 同样每次调用新建，理由见上。
  */
