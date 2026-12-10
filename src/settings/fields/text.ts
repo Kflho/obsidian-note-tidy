@@ -103,7 +103,7 @@ export const TEXT_SECTION: FieldSection = {
 				{
 					key: 'chatIndent',
 					name: '正文缩进',
-					desc: 'Ctrl+V 与右键「粘贴为聊天记录」共用。',
+					desc: '聊天记录与 Bangumi 发帖的正文共用。',
 					control: {
 						type: 'dropdown',
 						options: {
@@ -140,13 +140,13 @@ export const TEXT_SECTION: FieldSection = {
 				{
 					key: 'bangumiShowFloor',
 					name: '显示楼层号',
-					desc: '在用户名后显示序号。默认关闭。',
+					desc: '默认关闭。打开后写在每条回复的末尾。',
 					control: { type: 'toggle' },
 				},
 				{
 					key: 'bangumiShowTime',
 					name: '显示楼层时间',
-					desc: '在用户名后显示时间。默认关闭。',
+					desc: '默认关闭。与楼层号写在同一行，形如 `2025-09-15 20:15`。',
 					control: { type: 'toggle' },
 				},
 				{

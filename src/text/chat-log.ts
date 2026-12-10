@@ -7,6 +7,8 @@
  * 严格幂等：重复执行不会产生多余空行、不会破坏已有排版。
  */
 
+import { formatQuoteLine } from './quote';
+
 /** 一条消息内同时含图片与文字时，图片的位置 */
 export type ChatImageOrder = 'keep' | 'above' | 'below';
 
@@ -227,6 +229,24 @@ function findTimeAnchors(text: string): TimeAnchor[] {
 
 /** 时间戳之前最后一个非空白 token —— 旧实现用来识别用户名 */
 const USER_BEFORE_ANCHOR_RE = /([^\n[\]\s:|：]+)\s*[:：]?\s*$/;
+
+/**
+ * 这份聊天记录里出现过的发言者。
+ *
+ * 引用行只在这些人里认没写 `说` 的 `名字：内容` 写法（见 `formatQuoteLine`）。
+ * 正文里的 `注意：先备份` 这类小标题不是人名。头部信息全关时取不到名字，返回空名单，
+ * 那时只认带 `说` 的引用。
+ */
+function collectSpeakerNames(rawContent: string, anchors: TimeAnchor[]): string[] {
+	const names = new Set<string>();
+	for (const anchor of anchors) {
+		const lineStart = rawContent.lastIndexOf('\n', anchor.start - 1) + 1;
+		const matched = rawContent.substring(lineStart, anchor.start).match(USER_BEFORE_ANCHOR_RE);
+		const name = (matched?.[1] ?? '').trim();
+		if (name !== '') names.add(name);
+	}
+	return [...names];
+}
 
 /**
  * 本插件排版结果的"无用户名头部"：整行只有归一化后的时间戳。
@@ -729,6 +749,9 @@ export function formatChatLog(
 	// 仅在隐藏用户名时需要识别"无用户名头部"：显示用户名时头部自带用户名，不存在歧义
 	const detectUsernameLessHeader = !options.showUsername;
 
+	// 发言者名单：引用行只在这些人里认没写 `说` 的 `名字：内容` 写法
+	const speakers = collectSpeakerNames(rawContent, anchors);
+
 	// 预先判定每个时间戳是否为"无用户名头部"，正文边界计算也要用到
 	const headerLineStarts: number[] = anchors.map(a =>
 		detectUsernameLessHeader ? findUsernameLessHeaderLine(rawContent, a.start, a.end) : -1
@@ -949,6 +972,8 @@ export function formatChatLog(
 
 		if (bodyClean) {
 			let lines = bodyClean.split('\n').map(line => line.trim());
+			// 引用行排成 `名字：内容` 的行内代码（与 Bangumi 讨论调用同一份规则）
+			lines = lines.map(line => formatQuoteLine(line, speakers));
 			// 图片与文字在同一行时先分成多行，图片位置设置只影响先后顺序（见 splitImageLines）
 			lines = splitImageLines(lines);
 			if (imageOrder !== 'keep') {

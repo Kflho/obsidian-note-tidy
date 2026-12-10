@@ -1,3 +1,4 @@
+import { resolveIndent } from '../text/chat-log';
 import type { ChatImageOrder, ChatIndent } from '../text/chat-log';
 import { DEFAULT_BANGUMI_OPTIONS } from '../text/bangumi';
 import type { BangumiOptions } from '../text/bangumi';
@@ -343,6 +344,7 @@ export function getSpacingOptions(settings: ImageTransferSettings): SpacingOptio
  *
  * 三个"默认开"的项（签名 / 去贴贴 / 用户名链接）用 `!== false` 读：
  * 老 data.json 里没有这些字段时按默认值走，用户不用先去设置里点一遍。
+ * 正文缩进与聊天记录共用「正文缩进」设置，聊天记录与发帖的格式保持一致。
  */
 export function getBangumiOptions(settings: ImageTransferSettings): BangumiOptions {
 	return {
@@ -354,6 +356,7 @@ export function getBangumiOptions(settings: ImageTransferSettings): BangumiOptio
 		linkUsers: settings.bangumiLinkUsers !== false,
 		blankLineWithinPost: settings.bangumiBlankLineWithinPost === true,
 		blankLineBetweenPosts: settings.bangumiBlankLineBetweenPosts !== false,
+		indent: resolveIndent(settings.chatIndent),
 	};
 }
 

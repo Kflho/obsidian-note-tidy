@@ -150,6 +150,8 @@ function symbolPadOf(piece: Piece, side: 'left' | 'right', neighbour: Piece): Sy
  */
 function symbolGap(previous: Piece, next: Piece): string | null {
 	if (defersToWrapper(previous) || defersToWrapper(next)) return null;
+	// 括号内侧不归符号管：`(不是!)` 里 `!` 与 `)` 之间不留空格，交给下面的括号规则
+	if (previous.kind === 'open' || next.kind === 'close') return null;
 
 	const leftPad = symbolPadOf(previous, 'right', next);
 	const rightPad = symbolPadOf(next, 'left', previous);

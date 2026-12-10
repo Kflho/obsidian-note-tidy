@@ -7,13 +7,18 @@
  *
  * 结构化数据（网页导入这条处理路径）由 `bangumi-page.ts` 解析 HTML 得到；这里只做纯文本：
  * 解析 → 组装 → 按设置输出。**必须幂等**：排版结果里没有楼层头，再执行一次原样返回。
+ *
+ * 输出格式与聊天记录相同：第一行是 `名字(签名)：`，正文每行缩进，
+ * 引用行排成 `` `名字：内容` ``，楼层号与楼层时间写在每条回复的末尾。
  */
+
+import { formatQuoteLine } from './quote';
 
 /** Bangumi 讨论页排版选项 */
 export interface BangumiOptions {
-	/** 在名字后显示楼层号（`#3` / `#3-1`） */
+	/** 在每条回复的末尾显示楼层号（`#3` / `#3-1`） */
 	showFloor: boolean;
-	/** 在名字后显示楼层时间（`2025-09-15 20:15`，刻意不带秒，避免被 QQ 时间戳识别误伤） */
+	/** 在每条回复的末尾显示楼层时间（`2025-09-15 20:15`，刻意不带秒，避免被 QQ 时间戳识别误伤） */
 	showTime: boolean;
 	/** 保留用户签名（`(无可救药的百合豚)`） */
 	showSignature: boolean;
@@ -27,6 +32,8 @@ export interface BangumiOptions {
 	blankLineWithinPost: boolean;
 	/** 不同楼层之间是否留空行 */
 	blankLineBetweenPosts: boolean;
+	/** 正文缩进，与聊天记录共用同一个设置 */
+	indent: string;
 }
 
 export const DEFAULT_BANGUMI_OPTIONS: BangumiOptions = {
@@ -38,6 +45,7 @@ export const DEFAULT_BANGUMI_OPTIONS: BangumiOptions = {
 	linkUsers: true,
 	blankLineWithinPost: false,
 	blankLineBetweenPosts: true,
+	indent: '\t',
 };
 
 /** 一条讨论楼层（主楼层或子回复） */
@@ -205,29 +213,6 @@ export function parseBangumiText(
 	return { posts, prefix: normalized.slice(0, headers[0]?.start ?? 0) };
 }
 
-/** 引用行：`某人 说: …`（网页复制成纯文本时没有 `>` 或引号） */
-export function formatQuoteLine(line: string): string {
-	const trimmed = line.trim();
-	if (!trimmed || trimmed.startsWith('>') || trimmed.startsWith('“')) return line;
-	// 已经是新格式（`> “**某人** 说：…”`）时保持原样，保证幂等
-	if (/^>?\s*“\*\*.+?\*\*\s+说[:：]/.test(trimmed)) return line;
-	const matched = trimmed.match(/^([^\s:：][^:：]{0,60}?)\s+说[:：]\s*([\s\S]*)$/);
-	if (!matched) return line;
-	const text = (matched[2] ?? '').trim();
-	return `> “**${(matched[1] ?? '').trim()}** 说：${text}”`;
-}
-
-/** 正文里的引用行用 `>` + 双引号标出；引用下方补空行，避免 Markdown 显示异常 */
-function markQuoteLines(body: string): string {
-	const output: string[] = [];
-	for (const line of body.split('\n')) {
-		const marked = formatQuoteLine(line);
-		output.push(marked);
-		if (marked !== line) output.push('');
-	}
-	return output.join('\n').replace(/\n{3,}/g, '\n\n').trim();
-}
-
 /** 正文清理：去行尾空白、去掉 3 行以上空行、去首尾空行 */
 function cleanupBody(body: string, options: BangumiOptions): string {
 	let result = body.replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '');
@@ -237,32 +222,61 @@ function cleanupBody(body: string, options: BangumiOptions): string {
 		.replace(/^\n+|\n+$/g, '');
 }
 
-/** 一条楼层的头部行 */
+/**
+ * 每条回复的头部行写成 `名字(签名)：`。
+ *
+ * 名字与签名写在冒号前，楼层号与时间写在正文之后（见 `renderMeta`）。
+ * 冒号用全角，与聊天记录的 `名字：时间` 一致。
+ */
 function renderHeader(post: BangumiPost, options: BangumiOptions): string {
 	const name = post.user.trim();
 	const linked = options.linkUsers && post.url ? `[${name}](${post.url})` : name;
 	const signature = options.showSignature && post.signature ? `(${post.signature})` : '';
-	const meta = [
+	return `${linked}${signature}：`;
+}
+
+/** 楼层号与楼层时间写在这条回复的末尾（`#3 · 2025-09-15 20:15`）；两项都不显示时返回空串 */
+function renderMeta(post: BangumiPost, options: BangumiOptions): string {
+	return [
 		options.showFloor && post.floor ? `#${post.floor}` : '',
 		options.showTime && post.date ? post.date : '',
 	].filter(Boolean).join(' · ');
-	return `**${linked}**${signature}${meta ? ` ${meta}` : ''}`;
+}
+
+/** 把正文逐行排版：引用行换成行内代码，每行加正文缩进，空行保持为空行 */
+function renderBody(body: string, options: BangumiOptions, speakers: string[]): string {
+	return body
+		.split('\n')
+		.map(line => {
+			const trimmed = line.trim();
+			return trimmed === '' ? '' : `${options.indent}${formatQuoteLine(trimmed, speakers)}`;
+		})
+		.join('\n');
 }
 
 /**
- * 把结构化楼层排成 Markdown：头部、空行、正文；楼层之间一个空行。
- * 网页导入这条处理路径也走这里（纯文本那种方式先解析成同样的结构）。
+ * 把楼层列表排成 Markdown 文本。
+ *
+ * 每条回复的第一行是 `名字(签名)：`，正文逐行缩进；开了「显示楼层号」或「显示楼层时间」时，
+ * 这两项写在正文之后。不同楼层之间是否留空行由 `blankLineBetweenPosts` 决定。
+ * 网页导入也调用这个函数，传进来的楼层由 `bangumi-page.ts` 解析网页得到。
  */
 export function formatBangumiPosts(
 	posts: BangumiPost[],
 	options: BangumiOptions = DEFAULT_BANGUMI_OPTIONS
 ): string {
 	const blocks: string[] = [];
+	// 发言者名单用来认没写 `说` 的引用（`名字：内容`）—— 不在名单里的名字不当引用
+	const speakers = posts.map(post => post.user);
 	for (const post of posts) {
 		if (!post.user.trim()) continue;
 		const header = renderHeader(post, options);
-		const body = markQuoteLines(cleanupBody(post.body, options));
-		blocks.push(body ? `${header}\n${body}` : header);
+		const lines: string[] = [];
+		const body = cleanupBody(post.body, options);
+		if (body) lines.push(renderBody(body, options, speakers));
+		const meta = renderMeta(post, options);
+		if (meta) lines.push(`${options.indent}${meta}`);
+		blocks.push(lines.length > 0 ? `${header}\n${lines.join('\n')}` : header);
 	}
 	return blocks.join(options.blankLineBetweenPosts ? '\n\n' : '\n');
 }
