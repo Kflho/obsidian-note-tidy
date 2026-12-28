@@ -92,3 +92,228 @@ body .note-tidy-suppressed {
 	background-color: transparent;
 	padding: 0;
 }
+
+/* 右键菜单管理弹窗：标题、页签、搜索、按来源分组的列表与固定底部操作区。
+   弹窗宽度取 760px（内容区可滚动，底部按钮始终可见）；字号沿用 22/16/14/12 四档。 */
+.modal.ait-image-menu-modal {
+	width: min(760px, 92vw);
+	max-width: min(760px, 92vw);
+}
+
+.note-tidy-menu-manager {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	max-height: min(72vh, 680px);
+	min-height: 0;
+}
+
+.note-tidy-menu-head h2 {
+	margin: 0 0 4px;
+	font-size: 22px;
+	line-height: 1.3;
+}
+
+.note-tidy-menu-head p {
+	margin: 0;
+	font-size: 14px;
+	color: var(--text-muted);
+}
+
+.note-tidy-scope-tabs {
+	display: flex;
+	gap: 4px;
+	border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.note-tidy-menu-manager .note-tidy-scope-tab {
+	height: auto;
+	padding: 8px 12px;
+	border: none;
+	border-radius: var(--radius-s) var(--radius-s) 0 0;
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-muted);
+	font-size: 14px;
+	cursor: pointer;
+}
+
+.note-tidy-menu-manager .note-tidy-scope-tab:hover {
+	background: var(--background-modifier-hover);
+	color: var(--text-normal);
+}
+
+.note-tidy-menu-manager .note-tidy-scope-tab.is-active {
+	color: var(--text-normal);
+	font-weight: var(--font-semibold);
+	box-shadow: inset 0 -2px 0 var(--interactive-accent);
+}
+
+.note-tidy-menu-toolbar {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.note-tidy-menu-search {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 32px;
+	font-size: 14px;
+}
+
+.note-tidy-menu-manager .note-tidy-add-command {
+	flex: 0 0 auto;
+	white-space: nowrap;
+	font-size: 14px;
+}
+
+.note-tidy-menu-manager .note-tidy-menu-footer button {
+	font-size: 14px;
+}
+
+.note-tidy-menu-status {
+	min-height: 18px;
+	line-height: 1.5;
+	font-size: 12px;
+	color: var(--text-muted);
+}
+
+.note-tidy-menu-status:empty {
+	display: none;
+}
+
+.note-tidy-menu-list {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding-right: 4px;
+}
+
+.note-tidy-menu-source-group {
+	display: flex;
+	flex-direction: column;
+}
+
+.note-tidy-menu-source-heading {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 8px 0 4px;
+	background: var(--modal-background);
+}
+
+.note-tidy-menu-source-name {
+	font-size: 16px;
+	font-weight: var(--font-semibold);
+	color: var(--text-normal);
+}
+
+.note-tidy-menu-source-count {
+	font-size: 12px;
+	color: var(--text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.note-tidy-menu-list .setting-item {
+	padding: 8px 0;
+	border-top: none;
+	align-items: center;
+}
+
+.note-tidy-menu-list .setting-item-name {
+	font-size: 14px;
+}
+
+.note-tidy-menu-list .setting-item-description {
+	max-width: 42em;
+	font-size: 12px;
+	line-height: 1.4;
+	color: var(--text-muted);
+}
+
+.note-tidy-menu-list .setting-item-control {
+	flex: 0 0 auto;
+}
+
+.note-tidy-menu-list .setting-item button {
+	font-size: 14px;
+}
+
+.note-tidy-added-badge {
+	margin-left: 8px;
+	padding: 1px 6px;
+	border-radius: var(--radius-s);
+	background: var(--background-modifier-hover);
+	color: var(--text-muted);
+	font-size: 12px;
+	font-weight: 400;
+	vertical-align: middle;
+}
+
+.note-tidy-menu-empty,
+.note-tidy-menu-hint {
+	padding: 16px 0;
+	color: var(--text-muted);
+	font-size: 14px;
+}
+
+.note-tidy-menu-empty {
+	text-align: center;
+}
+
+.note-tidy-menu-hint {
+	text-align: left;
+}
+
+.note-tidy-menu-footer {
+	flex: 0 0 auto;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding-top: 12px;
+	border-top: 1px solid var(--background-modifier-border);
+}
+
+.note-tidy-command-picker .note-tidy-menu-list {
+	gap: 4px;
+}
+
+.note-tidy-command-picker .note-tidy-menu-footer {
+	justify-content: flex-end;
+}
+
+.note-tidy-menu-manager .note-tidy-command-choice {
+	display: flex;
+	align-items: center;
+	justify-content: flex-start;
+	width: 100%;
+	height: auto;
+	min-height: 34px;
+	padding: 6px 10px;
+	border: none;
+	border-radius: var(--radius-s);
+	background: transparent;
+	box-shadow: none;
+	color: var(--text-normal);
+	font-size: 14px;
+	text-align: left;
+	cursor: pointer;
+}
+
+.note-tidy-menu-manager .note-tidy-command-choice:hover,
+.note-tidy-menu-manager .note-tidy-command-choice:focus-visible {
+	background: var(--background-modifier-hover);
+}
+
+.note-tidy-command-choice-name {
+	overflow-wrap: anywhere;
+}

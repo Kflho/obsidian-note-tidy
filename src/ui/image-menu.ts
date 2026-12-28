@@ -6,9 +6,13 @@ import { collectImageRefs, distinctImageRefs, pickImageRefs } from '../image/sca
 import type { ImageRef } from '../image/scan';
 import type { ImageTransferSettings } from '../settings';
 import type { TaskActions } from '../tasks';
-import { OWN_MENU_ITEM, installMenuInjector, observeMenuInstance } from './menu-injector';
+import { parseAddedCommands, createCommandRegistry } from './menu-commands';
+import type { CommandRegistryView } from './menu-commands';
+import { OWN_MENU_ITEM, installMenuInjector, markOwnMenuItem, observeMenuInstance } from './menu-injector';
 import type { ArmedMenu } from './menu-injector';
 import type { MenuScope } from './menu-hidden';
+import { UNKNOWN_SOURCE } from './menu-source';
+import type { DetectedMenuItem, MenuSource } from './menu-source';
 
 /**
  * 本插件往右键菜单里加的项，以及"这次右键点的是什么"的判断。
@@ -56,6 +60,8 @@ export interface OwnMenuEntry {
 	title: string;
 	icon: string;
 	action: () => void;
+	/** 当前不可用时菜单项显示为灰色，点击不执行 */
+	disabled?: boolean;
 }
 
 /** 本插件菜单项的键（设置里的开关、管理面板、命令审计都按它对齐） */
@@ -127,17 +133,31 @@ export const OWN_ITEM_COMMANDS: Record<OwnItemKey, string | null> = {
 	textSubmenu: null,
 };
 
-/** 三个菜单各自"最近一次右键时看到的项"（管理面板靠它列清单） */
-const detectedByScope: Record<MenuScope, string[]> = { image: [], note: [], folder: [] };
+/** 三个菜单各自"最近一次右键时看到的项"（带来源，管理面板靠它列清单） */
+const detectedByScope: Record<MenuScope, DetectedMenuItem[]> = { image: [], note: [], folder: [] };
 
-/** 某个菜单最近一次检测到的项（副本，调用方改不到内部状态） */
+/** 某个菜单最近一次检测到的项（只有标题，保留旧接口） */
 export function lastDetectedMenuItems(scope: MenuScope): string[] {
-	return [...detectedByScope[scope]];
+	return detectedByScope[scope].map(item => item.title);
 }
 
-/** 记下某个菜单最近一次看到的项目（`menus.ts` 观察文件菜单时也往这里写） */
+/** 某个菜单最近一次检测到的项与来源（副本，调用方改不到内部状态） */
+export function lastDetectedMenuEntries(scope: MenuScope): DetectedMenuItem[] {
+	return detectedByScope[scope].map(item => ({ title: item.title, source: { ...item.source } as MenuSource }));
+}
+
+/** 记下某个菜单最近一次看到的项目（只有标题；同名项沿用上一次记录到的来源） */
 export function recordDetectedMenuItems(scope: MenuScope, items: string[]): void {
-	detectedByScope[scope] = [...items];
+	const previous = new Map(detectedByScope[scope].map(item => [item.title, item.source]));
+	detectedByScope[scope] = items.map(title => ({ title, source: previous.get(title) ?? UNKNOWN_SOURCE }));
+}
+
+/** 记下某个菜单最近一次看到的项目与来源 */
+export function recordDetectedMenuEntries(scope: MenuScope, entries: DetectedMenuItem[]): void {
+	detectedByScope[scope] = entries.map(item => ({
+		title: item.title,
+		source: { ...item.source } as MenuSource,
+	}));
 }
 
 /** 菜单 / 提示里的文案：一张就说"复制图片"，多张说"复制 N 张图片" */
@@ -146,14 +166,14 @@ export function copyMenuTitle(count: number): string {
 }
 
 /**
- * 我们自己这一轮要加进菜单的项（顺序即显示顺序）。
+ * 本插件在本次菜单中添加的项（顺序即显示顺序）。
  *
- * - 「复制图片」「快速设置图片大小」「快速修复聊天记录」：只在**笔记内**两个菜单里
- *   （图片菜单 + 正文菜单）—— 文件夹菜单里没有图可复制，也没有"当前笔记"可改大小 / 修排版；
- * - 「管理右键菜单」：**三个菜单里都给**。它就是这套管理功能的入口，
- *   哪个菜单里没有它，用户在那个菜单里就找不到北（2026-09 的反馈）。
+ * - 「复制图片」「快速设置图片大小」「快速修复聊天记录」：只在笔记内的两个菜单中出现
+ *   （图片菜单与正文菜单）；文件夹菜单没有可复制的图片，也没有当前笔记可修改大小或排版；
+ * - 「管理右键菜单」：三个菜单中都提供。它是管理功能的入口，
+ *   某个菜单缺少该项时，用户无法从该菜单进入管理面板（2026-09 的反馈）。
  *
- * 开关一律"开着 = 显示"。**自己的项只受自己的开关控制，不走"按标题隐藏"那种方式**
+ * 开关一律为"开启 = 显示"。本插件的项只受自身开关控制，不通过"按标题隐藏"处理
  * （见 menu-injector.ts 的 OWN_MENU_ITEM）。
  */
 export function ownMenuEntries(options: {
@@ -211,15 +231,47 @@ export function ownMenuEntries(options: {
 }
 
 /**
+ * 用户追加到右键菜单的命令项（来自设置 `menuAddedCommands`）。
+ *
+ * 命令在配置时不存在或当前不可用时跳过或置灰：菜单项只在命令存在时插入，
+ * 不可用的命令仍显示为灰色项，点击不会执行。
+ */
+export function addedCommandEntries(
+	scope: MenuScope,
+	settings: ImageTransferSettings,
+	registry: CommandRegistryView
+): OwnMenuEntry[] {
+	const ids = parseAddedCommands(settings.menuAddedCommands)[scope];
+	const entries: OwnMenuEntry[] = [];
+
+	for (const id of ids) {
+		const command = registry.find(id);
+		if (!command) continue;
+		const icon = typeof command.icon === 'string' && command.icon !== '' ? command.icon : 'command';
+		entries.push({
+			title: command.name,
+			icon,
+			action: () => { registry.execute(id); },
+			disabled: !registry.isAvailable(command),
+		});
+	}
+
+	return entries;
+}
+
+/**
  * 把我们的项加进一份菜单（三个入口共用）。
  *
  * 每一项的构建函数都打上 `OWN_MENU_ITEM` 记号：注入器看到记号就原样放行 ——
- * 我们自己的项不会被隐藏名单误伤，也不会混进"检测到的项"里。
+ * 我们自己的项不会被隐藏名单误伤，也不会混进"检测到的项"里。DOM 上同时打标记类，
+ * 重排时按标记找到本插件的项，标题与原生项相同时也不会移动错误。
  */
 export function addOwnMenuItems(menu: Menu, entries: OwnMenuEntry[]): void {
 	for (const entry of entries) {
 		const builder = (item: MenuItem): void => {
 			item.setTitle(entry.title).setIcon(entry.icon).onClick(entry.action);
+			if (entry.disabled === true) item.setDisabled(true);
+			markOwnMenuItem(item);
 		};
 		(builder as { [OWN_MENU_ITEM]?: boolean })[OWN_MENU_ITEM] = true;
 		menu.addItem(builder);
@@ -265,28 +317,29 @@ export function selectedImageRefs(editor: Editor): ImageRef[] {
 	return collectImageRefs(editor.getValue().slice(from, to), from);
 }
 
-// ------------------------------------------------------------------ 上膛
+// ------------------------------------------------------------------ 右键上下文
 
-/** 这次右键的上下文；null = 没上膛（注入器一律原样放行） */
+/** 本次右键的上下文；null = 没有记录（注入器原样放行） */
 let armed: ArmedMenu | null = null;
 
-/** 上膛（右键按下时调用）：把"这次点的是什么"记下来，等菜单建好 */
+/** 记录右键上下文（右键按下时调用）：记下本次点击的对象与位置，供菜单构建与显示时读取 */
 function armMenu(doc: Document, context: ArmedMenu): void {
 	armed = context;
 
-	// 解除上膛时只处理本次操作（连着右键两下时，先来的那个定时器不能把后来的清掉）
+	// 清除时只处理本次记录（连续右键两次时，先前安排的定时器不能清掉后一次的上下文）
 	const disarm = (): void => {
 		if (armed === context) armed = null;
 	};
-	// contextmenu 派发完（菜单就是在这次派发里建的）就下膛；没等到 contextmenu（按 Esc、拖动）时保底超时
-	doc.addEventListener('contextmenu', () => { window.setTimeout(disarm, 0); }, { capture: true, once: true });
+	// Obsidian 1.16 的 `Menu.forEvent` 把 `showAtMouseEvent` 排到下一个宏任务（setTimeout 0），
+	// 因此 contextmenu 派发后等待一小段时间再清除；未收到 contextmenu（按 Esc、拖动）时由超时清除
+	doc.addEventListener('contextmenu', () => { window.setTimeout(disarm, 200); }, { capture: true, once: true });
 	window.setTimeout(disarm, 1500);
 }
 
 /**
  * 按右键位置判断作用域，三种情况分别处理：
- * 笔记里渲染出来的图片 → `image`；笔记正文 → `note`；文件浏览器 → `folder`。
- * 都不沾（画布、悬浮预览、状态栏…）就返回 null，那份菜单我们完全不管。
+ * 笔记中渲染的图片 → `image`；笔记正文 → `note`；文件浏览器 → `folder`。
+ * 都不属于（画布、悬浮预览、状态栏等）时返回 null，该菜单不参与管理。
  */
 function armedMenuFor(app: App, evt: MouseEvent): ArmedMenu | null {
 	if (evt.button !== 2) return null;
@@ -295,7 +348,10 @@ function armedMenuFor(app: App, evt: MouseEvent): ArmedMenu | null {
 	if (!element || typeof element.closest !== 'function') return null;
 
 	// ① 笔记里渲染出来的图片（阅读模式与 Live Preview 都算）
-	const image = element.closest('img');
+	// 实时预览的图片右下角有缩放角标（.image-resize-corner），点在图片容器或角标上也算图片菜单
+	const image = element.closest('img')
+		?? element.closest('.internal-embed.image-embed')?.querySelector('img')
+		?? null;
 	if (image) {
 		const view = markdownViewFor(app, image);
 		const file = view?.file ?? null;
@@ -327,35 +383,45 @@ export function registerImageMenu(
 	getSettings: () => ImageTransferSettings
 ): void {
 	const app = plugin.app;
+	const registry = createCommandRegistry(app, plugin.manifest.id);
 
 	// 入口一：笔记正文右键 —— Obsidian 自己的编辑器菜单，直接追加
 	plugin.registerEvent(
 		app.workspace.on('editor-menu', (menu, editor, info) => {
-			// 这份菜单的实例先纳入观察：编辑器菜单不一定走插件的 Menu 类，
-			// 光靠原型补丁读不到它加了什么（笔记菜单一直是空的就是这个原因）
+			// 先观察这份菜单实例：编辑器菜单不一定使用插件的 Menu 类，
+			// 仅靠原型补丁无法读取它添加的项（笔记菜单一直为空的原因）
 			observeMenuInstance(menu, {
 				scope: 'note',
 				getSettings,
-				onDetected: (scope, items) => { recordDetectedMenuItems(scope, items); },
+				ownPluginId: plugin.manifest.id,
+				onDetected: (scope, items, entries) => {
+					if (entries) recordDetectedMenuEntries(scope, entries);
+					else recordDetectedMenuItems(scope, items);
+				},
 			});
 
 			const file = info.file;
 			const picks = editorImagePicks(editor);
 			const refs = picks.refs;
 			const hasSelection = editor.getSelection().trim() !== '';
-			addOwnMenuItems(menu, ownMenuEntries({
-				scope: 'note',
-				settings: getSettings(),
-				refs,
-				hasFile: file !== null,
-				hasSelection,
-				copy: () => { if (file) void actions.copyImages(file, refs, picks.selection); },
-				quickSize: () => { if (file) void actions.quickSetImageSize(file); },
-				quickFix: () => { if (file) void actions.quickFixChatLog(file); },
-				typesetSelection: () => { if (file) void actions.typesetSelection(file, editor); },
-				pasteChat: () => { if (file) void actions.pasteAsChatLog(file, editor); },
-				manage: () => actions.openMenuManager(),
-			}));
+			const settings = getSettings();
+			const entries = [
+				...ownMenuEntries({
+					scope: 'note',
+					settings,
+					refs,
+					hasFile: file !== null,
+					hasSelection,
+					copy: () => { if (file) void actions.copyImages(file, refs, picks.selection); },
+					quickSize: () => { if (file) void actions.quickSetImageSize(file); },
+					quickFix: () => { if (file) void actions.quickFixChatLog(file); },
+					typesetSelection: () => { if (file) void actions.typesetSelection(file, editor); },
+					pasteChat: () => { if (file) void actions.pasteAsChatLog(file, editor); },
+					manage: () => actions.openMenuManager('note'),
+				}),
+				...addedCommandEntries('note', settings, registry),
+			];
+			addOwnMenuItems(menu, entries);
 		})
 	);
 
@@ -363,28 +429,36 @@ export function registerImageMenu(
 	installMenuInjector(Menu, {
 		getSettings,
 		isArmed: () => armed,
-		onDetected: (scope, items) => { recordDetectedMenuItems(scope, items); },
+		ownPluginId: plugin.manifest.id,
+		onDetected: (scope, items, entries) => {
+			if (entries) recordDetectedMenuEntries(scope, entries);
+			else recordDetectedMenuItems(scope, items);
+		},
 		onShow: (menu, context) => {
-			// 笔记正文菜单走上面的 editor-menu（官方口子），这里不用插
+			// 笔记正文菜单通过上方的 editor-menu 事件处理，这里不插入
 			if (context.scope === 'note') return [];
 
-			// 文件夹菜单里只有"管理右键菜单"（没有图可复制、也没有"当前笔记"可改大小）
+			// 文件夹菜单只添加"管理右键菜单"与追加命令（没有可复制的图片，也没有当前笔记可修改大小）
 			const file = context.file ?? null;
 			const refs = context.refs ?? [];
-			const entries = ownMenuEntries({
-				scope: context.scope,
-				settings: getSettings(),
-				refs,
-				hasFile: file !== null,
-				hasSelection: false,
-				copy: () => { if (file) void actions.copyImages(file, refs); },
-				quickSize: () => { if (file) void actions.quickSetImageSize(file); },
-				quickFix: () => { if (file) void actions.quickFixChatLog(file); },
-				typesetSelection: () => { /* 图片 / 文件夹菜单里没有编辑器选区 */ },
-				manage: () => actions.openMenuManager(),
-			});
+			const settings = getSettings();
+			const entries = [
+				...ownMenuEntries({
+					scope: context.scope,
+					settings,
+					refs,
+					hasFile: file !== null,
+					hasSelection: false,
+					copy: () => { if (file) void actions.copyImages(file, refs); },
+					quickSize: () => { if (file) void actions.quickSetImageSize(file); },
+					quickFix: () => { if (file) void actions.quickFixChatLog(file); },
+					typesetSelection: () => { /* 图片 / 文件夹菜单里没有编辑器选区 */ },
+					manage: () => actions.openMenuManager(context.scope),
+				}),
+				...addedCommandEntries(context.scope, settings, registry),
+			];
 			addOwnMenuItems(menu, entries);
-			// 返回加进去的标题：菜单显示后要按这个把这些菜单挪到最前面
+			// 返回添加的菜单项标题：菜单显示后按该顺序把这些项移到最前面
 			return entries.map(entry => entry.title);
 		},
 		onCleanup: (cleanup) => plugin.register(cleanup),
@@ -480,7 +554,7 @@ function imageRefOf(app: App, view: MarkdownView, image: HTMLImageElement): Imag
 	const target = linkTargetOf(app, image);
 	if (!target) return null;
 
-	// 同步确认"这张图在仓库里"：确认不了就不管这个菜单
+	// 同步确认该图片属于仓库文件；无法确认时不处理该菜单
 	const native = app.metadataCache.getFirstLinkpathDest(target, sourcePath);
 	const file = native instanceof TFile ? native : app.vault.getAbstractFileByPath(target);
 	return file instanceof TFile ? { target, kind: 'wiki', from: 0, to: 0 } : null;

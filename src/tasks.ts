@@ -48,8 +48,10 @@ import type { TextPipelineOptions } from './text/pipeline';
 import { ConfirmRenameModal } from './ui/confirm-rename-modal';
 import { BangumiImportModal } from './ui/bangumi-import-modal';
 import { MenuManageModal } from './ui/menu-manage-modal';
-import { lastDetectedMenuItems } from './ui/image-menu';
-import { parseHiddenItems, serializeHiddenItems } from './ui/menu-hidden';
+import { lastDetectedMenuEntries } from './ui/image-menu';
+import { createCommandRegistry, parseAddedCommands, serializeAddedCommands } from './ui/menu-commands';
+import { MENU_SCOPES, parseHiddenItems, serializeHiddenItems } from './ui/menu-hidden';
+import type { MenuScope } from './ui/menu-hidden';
 import { ImageSizeModal } from './ui/image-size-modal';
 import { buildPasteText } from './ui/paste-images';
 import type { StatusBarProgress } from './ui/progress';
@@ -123,8 +125,8 @@ export interface TaskActions {	/** 转换外部绝对路径图片（逐篇，单
 	): Promise<boolean>;
 	/** 复制图片到系统剪贴板（可在文件夹里粘出文件，聊天窗口里贴出图片） */
 	copyImages(file: TFile, refs: ImageRef[], selection?: CopySelection | null): Promise<void>;
-	/** 打开「图片右键菜单」管理面板（看检测到的菜单项、开关哪些显示） */
-	openMenuManager(): void;
+	/** 打开右键菜单管理面板（按来源看菜单项、开关显示、追加命令）；scope 指定打开时选中的菜单 */
+	openMenuManager(scope?: MenuScope): void;
 	/** 修复排版（空格 / 缩进 / 聊天记录 / 标签 / 公式） */
 	typeset(files: TFile[], where: string): Promise<void>;
 	/** 把全库"不是目标格式"的图片转换成目标格式（命令面板入口） */
@@ -196,7 +198,9 @@ export class ImageTasks implements TaskActions {
 		private readonly runner: BatchRunner,
 		private readonly progress: StatusBarProgress,
 		/** 写盘（设置面板之外改设置的地方，比如菜单管理面板，得自己存） */
-		private readonly saveSettings: () => Promise<void>
+		private readonly saveSettings: () => Promise<void>,
+		/** 本插件 ID：命令来源分组时识别本插件 */
+		private readonly ownPluginId: string = 'note-tidy'
 	) {}
 
 	/**
@@ -1058,19 +1062,24 @@ export class ImageTasks implements TaskActions {
 	}
 
 	/**
-	 * 打开「右键菜单」管理面板（图片 / 笔记 / 文件夹三个菜单）。
+	 * 打开右键菜单管理面板（图片 / 笔记 / 文件夹三个菜单）。
 	 *
-	 * 清单来自"最近一次右键"（menu-injector.ts 在上膛期间看到的项），
-	 * 面板里关掉的项写进设置、下次就不再出现在那个菜单里。
+	 * 清单来自最近一次右键（menu-injector.ts 在记录右键上下文期间看到的项与来源），
+	 * 面板里关掉的项写进隐藏名单，追加的命令写进命令清单，两者都在下次右键生效。
 	 */
-	openMenuManager(): void {
+	openMenuManager(scope?: MenuScope): void {
 		const settings = this.getSettings();
+		const detected = {
+			image: lastDetectedMenuEntries('image'),
+			note: lastDetectedMenuEntries('note'),
+			folder: lastDetectedMenuEntries('folder'),
+		};
+		const registry = createCommandRegistry(this.app, this.ownPluginId);
+		const initialScope = scope
+			?? MENU_SCOPES.find(item => detected[item].length > 0)
+			?? 'image';
 		new MenuManageModal(this.app, {
-			detected: {
-				image: lastDetectedMenuItems('image'),
-				note: lastDetectedMenuItems('note'),
-				folder: lastDetectedMenuItems('folder'),
-			},
+			detected,
 			hidden: parseHiddenItems(settings.menuHiddenItems),
 			ownItems: {
 				copy: settings.imageMenuCopyItem !== false,
@@ -1082,7 +1091,12 @@ export class ImageTasks implements TaskActions {
 				imageSubmenu: settings.fileMenuImageSubmenu !== false,
 				textSubmenu: settings.fileMenuTextSubmenu !== false,
 			},
-			save: async ({ hidden, ownItems }) => {
+			addedCommands: parseAddedCommands(settings.menuAddedCommands),
+			commands: registry.list(),
+			pluginNames: registry.pluginNames,
+			ownPluginId: this.ownPluginId,
+			initialScope,
+			save: async ({ hidden, ownItems, addedCommands }) => {
 				settings.imageMenuCopyItem = ownItems.copy;
 				settings.imageMenuQuickSizeItem = ownItems.quickSize;
 				settings.imageMenuQuickFixItem = ownItems.quickFix;
@@ -1092,6 +1106,7 @@ export class ImageTasks implements TaskActions {
 				settings.fileMenuImageSubmenu = ownItems.imageSubmenu;
 				settings.fileMenuTextSubmenu = ownItems.textSubmenu;
 				settings.menuHiddenItems = serializeHiddenItems(hidden);
+				settings.menuAddedCommands = serializeAddedCommands(addedCommands);
 				await this.saveSettings();
 			},
 		}).open();

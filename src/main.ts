@@ -60,7 +60,7 @@ export default class ImageTransferPlugin extends Plugin {
 		// 卸载时撤掉屏蔽与 MutationObserver，body 上的类一并清掉
 		this.register(() => { notices.dispose(); });
 		const runner = new BatchRunner(this.app, progress, notices);
-		this.tasks = new ImageTasks(this.app, () => this.settings, runner, progress, () => this.saveSettings());
+		this.tasks = new ImageTasks(this.app, () => this.settings, runner, progress, () => this.saveSettings(), this.manifest.id);
 
 		registerCommands(this, this.tasks);
 		registerFileMenu(this, this.tasks, () => this.settings);

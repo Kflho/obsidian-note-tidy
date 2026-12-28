@@ -48,7 +48,7 @@ export const INTERFACE_SECTION: FieldSection = {
 				{
 					key: 'imageMenuManageItem',
 					name: '「管理右键菜单」',
-					desc: '显示在图片、笔记、文件三个右键菜单中。默认开启。',
+					desc: '显示在图片、笔记、文件夹三个右键菜单中。默认开启。',
 					control: { type: 'toggle' },
 				},
 				{
@@ -68,6 +68,12 @@ export const INTERFACE_SECTION: FieldSection = {
 					name: '隐藏的菜单项',
 					desc: '每行一条「菜单：项目名」；留空表示不隐藏任何项。',
 					control: { type: 'textarea', placeholder: '每行一项，例如：\n图片：另存为图片…\n笔记：复制\n文件夹：在系统中显示', rows: 5 },
+				},
+				{
+					key: 'menuAddedCommands',
+					name: '添加到菜单的命令',
+					desc: '右键菜单管理面板添加的命令；每行填写一条「菜单：命令 ID」。',
+					control: { type: 'textarea', placeholder: '例如：\n图片：editor:toggle-bold', rows: 5 },
 				},
 			],
 		},

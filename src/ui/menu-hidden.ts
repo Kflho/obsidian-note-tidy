@@ -12,8 +12,8 @@
  * **不写作用域的按"图片"算** —— 最早的版本只支持图片菜单，写的就是裸标题，
  * 这样老数据不用迁移。作用域也支持英文 key（`image:` / `note:` / `folder:`）。
  *
- * 隐藏只按**标题原文**匹配：菜单项文案带动态内容的（比如本插件的"复制 3 张图片"）
- * 没法靠它隐藏，所以本插件自己的项一律走各自的开关，不进这份名单（见 image-menu.ts）。
+ * 隐藏只按**标题原文**匹配：菜单项文案带动态内容的（例如本插件的"复制 3 张图片"）
+ * 无法通过该名单隐藏，因此本插件的项使用各自的开关，不加入这份名单（见 image-menu.ts）。
  */
 
 /** 三个右键菜单：笔记里渲染出来的图片 / 笔记正文 / 文件浏览器 */
@@ -44,6 +44,11 @@ const LABEL_TO_SCOPE: Record<string, MenuScope> = {
 /** 空名单（每个作用域一份空数组） */
 export function emptyHiddenItems(): HiddenItems {
 	return { image: [], note: [], folder: [] };
+}
+
+/** 把「图片 / 笔记 / 文件夹」或英文 key 转成作用域；识别不出返回 null */
+export function scopeFromLabel(label: string): MenuScope | null {
+	return LABEL_TO_SCOPE[label.trim()] ?? null;
 }
 
 /** 解析设置里那段文本；识别不出作用域的行按"图片"算（老数据的写法） */
@@ -105,11 +110,11 @@ export function withHiddenItem(hidden: HiddenItems, scope: MenuScope, title: str
  *
  * 必须合并后者（2026-09 用户报告的 bug）的原因：隐藏是在菜单里"移除"实现的 ——
  * `addItem` 那一刻不加它，来不及拦的还要在显示之后从 DOM 里移除。所以下一次右键时
- * **它已经不在菜单里了**，检测结果里当然也没有它；面板要是只列检测结果，用户关掉一项之后
- * 就再也找不到那个开关，等于永远打不开（用户原话："关掉的选项就不显示了，也就是永远打不开了"）。
- * 名单本身一直存在设置里，并回来就能随时恢复。
+ * **它已经不在菜单里了**，检测结果里也没有它；面板如果只列出检测结果，用户关闭一项之后
+ * 就再也找不到那个开关，无法重新打开（用户原话："关掉的选项就不显示了，也就是永远打不开了"）。
+ * 名单本身一直保存在设置里，合并后即可随时恢复。
  *
- * 去重按去掉首尾空白后的标题比（菜单标题与名单标题都不带空白，这里只是保底）。
+ * 去重按去掉首尾空白后的标题比较（菜单标题与名单标题都不带空白，这里仅作规范化处理）。
  */
 export function menuItemsForPanel(detected: string[], hidden: string[]): string[] {
 	const items = detected.map(title => title.trim()).filter(title => title !== '');

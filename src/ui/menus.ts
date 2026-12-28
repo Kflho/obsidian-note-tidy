@@ -2,8 +2,14 @@ import { Menu, MenuItem, TFolder, TFile } from 'obsidian';
 import type { App, Plugin, TAbstractFile } from 'obsidian';
 import type { ImageTransferSettings } from '../settings';
 import type { TaskActions } from '../tasks';
-import { OWN_MENU_ITEM, observeMenuInstance } from './menu-injector';
-import { IMAGE_SUBMENU_TITLE, TEXT_SUBMENU_TITLE, TIDY_IMAGES_LABEL, recordDetectedMenuItems } from './image-menu';
+import { OWN_MENU_ITEM, markOwnMenuItem, observeMenuInstance } from './menu-injector';
+import {
+	IMAGE_SUBMENU_TITLE,
+	TEXT_SUBMENU_TITLE,
+	TIDY_IMAGES_LABEL,
+	recordDetectedMenuEntries,
+	recordDetectedMenuItems,
+} from './image-menu';
 
 /**
  * 文件 / 文件夹右键菜单（从 main.ts 抽出）。
@@ -30,12 +36,16 @@ export function registerFileMenu(
 	const app: App = plugin.app;
 	plugin.registerEvent(
 		app.workspace.on('file-menu', (menu: Menu, file: TAbstractFile) => {
-			// 这份菜单也纳入观察（检测 + 隐藏名单 + 把我们两个二级栏排到最前面）——
-			// 文件菜单是 Obsidian 自己建的，不一定走插件的 Menu 类，靠实例这一层最稳
+			// 这份菜单也纳入观察（检测、隐藏名单、把两个二级栏移到最前面）——
+			// 文件菜单由 Obsidian 创建，不一定使用插件的 Menu 类，通过实例层处理最可靠
 			observeMenuInstance(menu, {
 				scope: 'folder',
 				getSettings,
-				onDetected: (scope, items) => { recordDetectedMenuItems(scope, items); },
+				ownPluginId: plugin.manifest.id,
+				onDetected: (scope, items, entries) => {
+					if (entries) recordDetectedMenuEntries(scope, entries);
+					else recordDetectedMenuItems(scope, items);
+				},
 			});
 
 			const settings = getSettings();
@@ -69,6 +79,7 @@ function addSubmenuEntry(parent: Menu, title: string, icon: string, build: (menu
 
 		// 原生子菜单的箭头由 Obsidian 自己画，只有退化路径需要手工补 ›
 		item.setTitle(hasNativeSubmenu ? title : `${title} ›`).setIcon(icon);
+		markOwnMenuItem(item);
 
 		if (hasNativeSubmenu) {
 			build(nativeSetSubmenu.call(item));
@@ -178,8 +189,8 @@ function addImageSubmenu(
 				});
 		});
 
-		// 快速版：直接用设置里的默认尺寸，不弹窗。只给单篇笔记用 ——
-		// 文件夹那一路是"该文件夹下"，一次性改一批笔记的尺寸不该没有确认步骤
+		// 快速版：直接使用设置中的默认尺寸，不弹窗。仅提供给单篇笔记，
+		// 文件夹菜单作用于该文件夹下的多篇笔记，一次修改多篇笔记的尺寸需要确认步骤
 		if (files.length === 1) {
 			menu.addItem((item) => {
 				item
@@ -214,8 +225,8 @@ function addTextSubmenu(
 				});
 		});
 
-		// 快速版：把本文件内的外部图片一并导入仓库（从 QQ / 微信 粘贴聊天记录时的典型内容）。
-		// 只给单篇笔记用 —— 文件夹那一路是"该文件夹下"，一键改一批笔记的排版与图片不该没有确认步骤
+		// 快速版：把本文件内的外部图片一并导入仓库（从 QQ / 微信粘贴聊天记录时的典型内容）。
+		// 仅提供给单篇笔记；文件夹菜单作用于该文件夹下的多篇笔记，一次修改多篇笔记的排版与图片需要确认步骤
 		if (files.length === 1) {
 			menu.addItem((item) => {
 				item

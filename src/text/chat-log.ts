@@ -233,9 +233,9 @@ const USER_BEFORE_ANCHOR_RE = /([^\n[\]\s:|：]+)\s*[:：]?\s*$/;
 /**
  * 这份聊天记录里出现过的发言者。
  *
- * 引用行只在这些人里认没写 `说` 的 `名字：内容` 写法（见 `formatQuoteLine`）。
+ * 引用行只在这些人里匹配没写 `说` 的 `名字：内容` 写法（见 `formatQuoteLine`）。
  * 正文里的 `注意：先备份` 这类小标题不是人名。头部信息全关时取不到名字，返回空名单，
- * 那时只认带 `说` 的引用。
+ * 那时只识别带 `说` 的引用。
  */
 function collectSpeakerNames(rawContent: string, anchors: TimeAnchor[]): string[] {
 	const names = new Set<string>();

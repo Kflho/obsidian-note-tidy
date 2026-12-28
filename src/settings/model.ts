@@ -201,6 +201,8 @@ export interface ImageTransferSettings {
 	fileMenuTextSubmenu: boolean;
 	/** 三个右键菜单里要隐藏的项（每行 `作用域：标题`，作用域 = 图片 / 笔记 / 文件夹） */
 	menuHiddenItems: string;
+	/** 追加到右键菜单的命令（每行 `作用域：命令 ID`，由右键菜单管理面板维护） */
+	menuAddedCommands: string;
 	// ---- 复制 ----
 	/** 接管 Ctrl+C：光标处 / 选中内容里有图片时复制图片文件，而不是链接文字 */
 	takeOverCopyShortcut: boolean;
@@ -315,6 +317,7 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	fileMenuImageSubmenu: true,
 	fileMenuTextSubmenu: true,
 	menuHiddenItems: '',
+	menuAddedCommands: '',
 	// 接管 Ctrl+C 会改掉一个用惯了的快捷键，默认不开
 	takeOverCopyShortcut: false,
 }

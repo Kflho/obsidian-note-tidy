@@ -129,7 +129,7 @@ export const TEXT_SECTION: FieldSection = {
 				{
 					key: 'chatMentionNames',
 					name: '用户名列表',
-					desc: '一行一个用户名，补上自动判断不了的昵称（名字中间带空格）。列表外的 @提及仍按空白与标点删掉。',
+					desc: '每行填写一个用户名，补充自动判断不了的昵称（名字中间带空格）。列表外的 @提及仍按空白与标点删掉。',
 					control: { type: 'textarea', placeholder: '徐晃 何许人也', rows: 3 },
 				},
 			],

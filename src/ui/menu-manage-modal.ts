@@ -1,173 +1,340 @@
 import { Modal, Setting } from 'obsidian';
 import type { App } from 'obsidian';
-import { MENU_SCOPES, MENU_SCOPE_LABELS, emptyHiddenItems, menuItemsForPanel, withHiddenItem } from './menu-hidden';
+import { MENU_SCOPES, MENU_SCOPE_LABELS, emptyHiddenItems, withHiddenItem } from './menu-hidden';
 import type { HiddenItems, MenuScope } from './menu-hidden';
 import { OWN_ITEMS, OWN_ITEM_SCOPES } from './image-menu';
 import type { OwnItemKey } from './image-menu';
+import { withAddedCommand } from './menu-commands';
+import type { AddedCommands, MenuCommandInfo } from './menu-commands';
+import { buildMenuPanel } from './menu-panel';
+import type { MenuPanelEntry } from './menu-panel';
+import { MenuCommandPickerModal } from './menu-command-picker-modal';
+import type { DetectedMenuItem } from './menu-source';
 
 /**
- * 右键菜单管理面板：**按 图片 / 笔记 / 文件夹 三层，看每层菜单里各有哪些项，决定哪些开着哪些关掉**。
+ * 右键菜单管理面板：按图片 / 笔记 / 文件夹三个菜单分页，每页按来源分组列菜单项。
  *
- * 清单来自"最近一次右键"：菜单要显示时我们读取一次它（见 menu-injector.ts），
- * 谁往那份菜单里加了什么都能看到 —— 原生项、其它插件加的项都在内。
+ * 每条来源分组标题写明来自哪个插件或 Obsidian 原生：
+ * - 本插件自带的菜单项：开关对应各自设置字段，不进入隐藏名单；
+ * - 追加的命令：来自任意插件或 Obsidian 原生，可移除；
+ * - 最近一次检测到的菜单项：开关控制显隐，已隐藏的项仍保留在清单中。
  *
- * 两条约束（都来自实际遇到的问题）：
+ * 三条约束：
+ * 1. 开关一律"开着 = 显示"；
+ * 2. 本插件自己的项与追加的命令不进入隐藏名单；
+ * 3. 检测项里的已隐藏项必须继续列出，否则用户关闭一项后无法重新打开。
  *
- * 1. **开关一律"开着 = 显示"**。早先做成"勾上 = 隐藏"，用户想"开启管理菜单"就把那一项
- *    勾掉了，再也点不开这个面板；
- * 2. **本插件自己的项由各自的开关管，不进隐藏名单**（不然"管理右键菜单"会被自己藏掉）。
- *    同一个开关可能出现在两层里（比如「复制图片」图片菜单与笔记菜单都有）——
- *    所以改完会重画一遍，让两处的开关保持一致。
- *
- * 还有一条是 2026-09 补上的：**已经隐藏的项也必须一直列着**（见 `menuItemsForPanel`）。
- * 隐藏是靠"把项从菜单里移除"实现的，移除之后就检测不到了 —— 面板要是只列检测结果，
- * 用户关掉一项就再也找不到那个开关，等于永远打不开（用户报告的就是这个情况：文件夹菜单的「删除」）。
- * 所以每层列的是"检测到的 + 名单里的"，另外给一个"全部恢复显示"按钮，一次清空名单。
- *
- * 面板只做"开关 + 写回设置"，不碰菜单逻辑，所以能脱离 Obsidian 单测。
+ * 面板只维护开关、追加命令与写回设置，菜单逻辑在 menu-injector.ts 与 image-menu.ts。
  */
 export interface MenuManageModalOptions {
-	/** 三个菜单各自最近一次检测到的项（不含本插件自己的项） */
-	detected: Record<MenuScope, string[]>;
+	/** 三个菜单各自最近一次检测到的项（含来源） */
+	detected: Record<MenuScope, DetectedMenuItem[]>;
 	/** 当前被隐藏的项（按作用域分） */
 	hidden: HiddenItems;
-	/** 本插件五项各自的开关 */
+	/** 本插件各项开关 */
 	ownItems: Record<OwnItemKey, boolean>;
+	/** 追加到菜单的命令（按作用域分） */
+	addedCommands: AddedCommands;
+	/** 当前可用命令（添加命令弹窗用） */
+	commands: MenuCommandInfo[];
+	/** 插件 ID → 显示名（来源分组标题用） */
+	pluginNames: Record<string, string>;
+	/** 本插件 ID */
+	ownPluginId: string;
+	/** 打开时选中的菜单（省略时取第一个检测到的菜单，否则图片菜单） */
+	initialScope?: MenuScope;
 	/** 写回设置并写入磁盘 */
-	save: (next: { hidden: HiddenItems; ownItems: Record<OwnItemKey, boolean> }) => Promise<void>;
+	save: (next: {
+		hidden: HiddenItems;
+		ownItems: Record<OwnItemKey, boolean>;
+		addedCommands: AddedCommands;
+	}) => Promise<void>;
 }
 
-
-/** 三层各自"还没打开过"时的提示：告诉用户怎么把清单弄出来 */
+/** 三层各自"还没打开过"时的提示：告诉用户怎么让清单出现 */
 const EMPTY_HINTS: Record<MenuScope, string> = {
 	image: '还没有检测到图片菜单。请先在笔记中右键一次图片。',
 	note: '还没有检测到笔记菜单。请先在笔记正文中右键一次。',
-	folder: '还没有检测到文件菜单。请先在文件列表中右键一次。',
+	folder: '还没有检测到文件夹菜单。请先在文件列表中右键一次。',
 };
-
-/**
- * 已隐藏那一行的说明。
- *
- * "这次还检测得到"与"检测不到"要分开讲：后者是名单里累积的、当前菜单里见不到的记录
- * （旧版本的名单、或者菜单项本身变了名字），用户看到一串陌生的名字时不至于以为坏了。
- */
-function hiddenHint(detectedNow: boolean): string {
-	return detectedNow
-		? '已隐藏，打开开关即可恢复。'
-		: '已隐藏，最近一次没有检测到；打开开关即可恢复。';
-}
 
 export class MenuManageModal extends Modal {
 	private hidden: HiddenItems;
 	private ownItems: Record<OwnItemKey, boolean>;
-	/** 首屏渲染期间忽略 setValue 的回调（有些控件版本会回调 onChange） */
+	private added: AddedCommands;
+	private activeScope: MenuScope;
+	private query = '';
+	/** 首屏与重画期间忽略 setValue 的回调（有些控件版本会回调 onChange） */
 	private rendering = true;
+
+	private tabsEl: HTMLElement | null = null;
+	private searchInput: HTMLInputElement | null = null;
+	private statusEl: HTMLElement | null = null;
+	private listEl: HTMLElement | null = null;
 
 	constructor(app: App, private readonly config: MenuManageModalOptions) {
 		super(app);
-		this.hidden = { image: [...config.hidden.image], note: [...config.hidden.note], folder: [...config.hidden.folder] };
+		this.hidden = {
+			image: [...config.hidden.image],
+			note: [...config.hidden.note],
+			folder: [...config.hidden.folder],
+		};
 		this.ownItems = { ...config.ownItems };
+		this.added = {
+			image: [...config.addedCommands.image],
+			note: [...config.addedCommands.note],
+			folder: [...config.addedCommands.folder],
+		};
+		this.activeScope = this.resolveInitialScope();
+	}
+
+	private resolveInitialScope(): MenuScope {
+		if (this.config.initialScope) return this.config.initialScope;
+		return MENU_SCOPES.find(scope => this.config.detected[scope].length > 0) ?? 'image';
 	}
 
 	onOpen(): void {
+		this.modalEl.addClass('ait-image-menu-modal');
 		this.contentEl.addClass('ait-image-menu-modal');
 		this.render();
 	}
 
 	onClose(): void {
 		this.contentEl.empty();
+		this.tabsEl = null;
+		this.searchInput = null;
+		this.statusEl = null;
+		this.listEl = null;
 	}
 
-	/** 画面板：三层各一节，每节先列本插件的项，再列这一层菜单里的其它项目 */
+	/** 建立面板骨架：标题、说明、菜单页签、搜索、列表与底部操作区 */
 	private render(): void {
 		const { contentEl } = this;
 		contentEl.empty();
 		this.rendering = true;
 
-		contentEl.createEl('h2', { text: '右键菜单' });
-		contentEl.createEl('p', {
-			cls: 'setting-item-description',
-			text: '按图片、笔记、文件夹列出菜单项。开关打开时显示，关闭时隐藏；关闭的项仍保留在清单中。',
+		const root = contentEl.createDiv({ cls: 'note-tidy-menu-manager' });
+		const head = root.createDiv({ cls: 'note-tidy-menu-head' });
+		head.createEl('h2', { text: '管理右键菜单' });
+		head.createEl('p', { text: '按来源列出菜单项；开关控制显示，也可加入任意命令。' });
+
+		this.tabsEl = root.createDiv({ cls: 'note-tidy-scope-tabs', attr: { role: 'tablist' } });
+
+		const toolbar = root.createDiv({ cls: 'note-tidy-menu-toolbar' });
+		this.searchInput = toolbar.createEl('input', {
+			cls: 'note-tidy-menu-search',
+			type: 'search',
+			attr: { placeholder: '', 'aria-label': '' },
 		});
+		this.searchInput.addEventListener('input', () => {
+			this.query = this.searchInput?.value ?? '';
+			this.renderList();
+		});
+		const addButton = toolbar.createEl('button', {
+			cls: 'note-tidy-add-command',
+			text: '添加命令…',
+			attr: { type: 'button' },
+		});
+		addButton.addEventListener('click', () => { this.openCommandPicker(); });
 
-		for (const scope of MENU_SCOPES) {
-			const detected = this.config.detected[scope];
-			const hiddenCount = this.hidden[scope].length;
-			const heading = `${MENU_SCOPE_LABELS[scope]}菜单`;
-			contentEl.createEl('h3', { text: hiddenCount > 0 ? `${heading}（已隐藏 ${hiddenCount} 项）` : heading });
+		this.statusEl = root.createDiv({ cls: 'note-tidy-menu-status' });
+		this.listEl = root.createDiv({ cls: 'note-tidy-menu-list' });
 
-			// 本插件在这一层加的项（开关是同一个，改完重画让两层保持一致）
-			const keys = (Object.keys(OWN_ITEM_SCOPES) as OwnItemKey[])
-				.filter(key => OWN_ITEM_SCOPES[key].includes(scope));
-			for (const key of keys) {
-				this.addToggle(OWN_ITEMS[key].title, this.ownItems[key], OWN_ITEMS[key].desc, (value) => {
-					this.ownItems = { ...this.ownItems, [key]: value };
-				});
-			}
+		const footer = root.createDiv({ cls: 'note-tidy-menu-footer' });
+		const restore = footer.createEl('button', {
+			text: '全部恢复显示',
+			attr: { type: 'button' },
+		});
+		restore.addEventListener('click', () => { void this.restoreAll(); });
+		const done = footer.createEl('button', {
+			cls: 'mod-cta',
+			text: '完成',
+			attr: { type: 'button' },
+		});
+		done.addEventListener('click', () => this.close());
 
-			// 检测到的 + 已经隐藏的：隐藏项在菜单里已经被移除，下次检测不到，只能靠名单列出来
-			const items = menuItemsForPanel(detected, this.hidden[scope]);
-			if (items.length === 0) {
-				contentEl.createEl('p', { cls: 'setting-item-description', text: EMPTY_HINTS[scope] });
-				continue;
-			}
-
-			const detectedTitles = new Set(detected.map(title => title.trim()));
-			contentEl.createEl('p', {
-				cls: 'setting-item-description',
-				text: detected.length === 0
-					? '最近一次没有检测到这个菜单，可能还没有在它上面右键过。以下是已经隐藏的项目：'
-					: '以下是该菜单中的其他项目，包括已关闭的项；已关闭的项保留在此处，可随时重新打开。',
-			});
-			for (const title of items) {
-				const hidden = this.isHidden(scope, title);
-				this.addToggle(title, !hidden, hidden ? hiddenHint(detectedTitles.has(title)) : '', (value) => {
-					this.setHidden(scope, title, !value);
-				});
-			}
-		}
-
-		// 名单是一段文本，记录累积后会混入旧版本记录；给一个一次清空的出口
-		contentEl.createEl('h3', { text: '恢复' });
-		new Setting(contentEl)
-			.setName('全部恢复显示')
-			.setDesc('恢复三个菜单里被隐藏的项。')
-			.addButton(button => button
-				.setButtonText('全部恢复显示')
-				.onClick(async () => {
-					this.hidden = emptyHiddenItems();
-					await this.persist();
-				}));
-
+		this.renderTabs();
+		this.updateSearchLabels();
+		this.renderList();
 		this.rendering = false;
 	}
 
+	private renderTabs(): void {
+		const tabsEl = this.tabsEl;
+		if (!tabsEl) return;
+		tabsEl.empty();
+		for (const scope of MENU_SCOPES) {
+			const selected = scope === this.activeScope;
+			const tab = tabsEl.createEl('button', {
+				cls: selected ? 'note-tidy-scope-tab is-active' : 'note-tidy-scope-tab',
+				text: `${MENU_SCOPE_LABELS[scope]}菜单`,
+				attr: {
+					type: 'button',
+					role: 'tab',
+					'aria-selected': String(selected),
+					'data-scope': scope,
+				},
+			});
+			tab.addEventListener('click', () => {
+				if (this.activeScope === scope) return;
+				this.activeScope = scope;
+				this.query = '';
+				if (this.searchInput) this.searchInput.value = '';
+				this.renderTabs();
+				this.updateSearchLabels();
+				this.renderList();
+			});
+		}
+	}
+
+	private updateSearchLabels(): void {
+		if (!this.searchInput) return;
+		const label = MENU_SCOPE_LABELS[this.activeScope];
+		const placeholder = `搜索${label}菜单的选项`;
+		this.searchInput.setAttribute('placeholder', placeholder);
+		this.searchInput.setAttribute('aria-label', placeholder);
+	}
+
+	/** 画当前菜单页的列表（搜索与开关变化只重画列表，保留页签与搜索输入） */
+	private renderList(): void {
+		const listEl = this.listEl;
+		if (!listEl) return;
+		this.rendering = true;
+
+		const scope = this.activeScope;
+		const ownItems = (Object.keys(OWN_ITEM_SCOPES) as OwnItemKey[])
+			.filter(key => OWN_ITEM_SCOPES[key].includes(scope))
+			.map(key => ({
+				key,
+				title: OWN_ITEMS[key].title,
+				desc: OWN_ITEMS[key].desc,
+				enabled: this.ownItems[key],
+			}));
+		const model = buildMenuPanel({
+			scope,
+			ownItems,
+			addedIds: this.added[scope],
+			detected: this.config.detected[scope],
+			hidden: this.hidden[scope],
+			commands: this.config.commands,
+			pluginNames: this.config.pluginNames,
+			ownPluginId: this.config.ownPluginId,
+			query: this.query,
+		});
+
+		listEl.empty();
+		if (this.statusEl) {
+			this.statusEl.setText(model.filtered
+				? `匹配 ${model.matched} / ${model.total} 项。`
+				: `共 ${model.total} 项。`);
+		}
+
+		if (model.matched === 0) {
+			listEl.createDiv({
+				cls: 'note-tidy-menu-empty',
+				text: `没有匹配「${this.query.trim()}」的选项。`,
+			});
+			this.rendering = false;
+			return;
+		}
+
+		for (const group of model.groups) {
+			const section = listEl.createDiv({ cls: 'note-tidy-menu-source-group' });
+			const heading = section.createDiv({ cls: 'note-tidy-menu-source-heading' });
+			heading.createSpan({ cls: 'note-tidy-menu-source-name', text: group.sourceLabel });
+			heading.createSpan({ cls: 'note-tidy-menu-source-count', text: `${group.entries.length} 项` });
+
+			for (const entry of group.entries) this.renderEntry(section, entry);
+		}
+
+		if (!model.filtered && model.detectedEmpty) {
+			listEl.createDiv({ cls: 'note-tidy-menu-hint', text: EMPTY_HINTS[scope] });
+		}
+		this.rendering = false;
+	}
+
+	private renderEntry(container: HTMLElement, entry: MenuPanelEntry): void {
+		const scope = this.activeScope;
+
+		if (entry.kind === 'own') {
+			const key = entry.key as OwnItemKey;
+			this.addToggle(container, entry.title, entry.enabled, entry.desc, (value) => {
+				this.ownItems = { ...this.ownItems, [key]: value };
+			});
+			return;
+		}
+
+		if (entry.kind === 'detected') {
+			this.addToggle(container, entry.title, entry.enabled, entry.desc, (value) => {
+				this.hidden = withHiddenItem(this.hidden, scope, entry.title, !value);
+			});
+			return;
+		}
+
+		const setting = new Setting(container)
+			.setName(entry.title)
+			.setClass('note-tidy-menu-row-added');
+		if (entry.desc) setting.setDesc(entry.desc);
+		setting.nameEl.createSpan({ cls: 'note-tidy-added-badge', text: '已添加' });
+
+		const commandId = entry.commandId ?? '';
+		setting.addButton(button => button
+			.setButtonText('移除')
+			.setTooltip(`从${MENU_SCOPE_LABELS[scope]}菜单移除`)
+			.onClick(async () => {
+				this.added = withAddedCommand(this.added, scope, commandId, false);
+				await this.persist();
+			}));
+	}
+
 	/** 一行开关：`value` 是"开着 = 显示" */
-	private addToggle(name: string, value: boolean, desc: string, apply: (value: boolean) => void): void {
-		new Setting(this.contentEl)
-			.setName(name)
-			.setDesc(desc)
-			.addToggle(toggle => toggle
-				.setValue(value)
-				.onChange(async (next: boolean) => {
-					apply(next);
-					if (this.rendering) return;
-					await this.persist();
-				}));
+	private addToggle(
+		container: HTMLElement,
+		name: string,
+		value: boolean,
+		desc: string,
+		apply: (value: boolean) => void
+	): void {
+		const setting = new Setting(container).setName(name);
+		if (desc) setting.setDesc(desc);
+		setting.addToggle(toggle => toggle
+			.setValue(value)
+			.onChange(async (next: boolean) => {
+				apply(next);
+				if (this.rendering) return;
+				await this.persist();
+			}));
 	}
 
-	private isHidden(scope: MenuScope, title: string): boolean {
-		const key = title.trim();
-		return this.hidden[scope].some(item => item.trim() === key);
+	private openCommandPicker(): void {
+		const picker = new MenuCommandPickerModal(this.app, {
+			scope: this.activeScope,
+			commands: this.config.commands,
+			added: this.added,
+			pluginNames: this.config.pluginNames,
+			ownPluginId: this.config.ownPluginId,
+			onPick: async (commandId) => {
+				this.added = withAddedCommand(this.added, this.activeScope, commandId, true);
+				this.query = '';
+				if (this.searchInput) this.searchInput.value = '';
+				await this.persist();
+			},
+		});
+		picker.open();
 	}
 
-	private setHidden(scope: MenuScope, title: string, hide: boolean): void {
-		this.hidden = withHiddenItem(this.hidden, scope, title, hide);
+	private async restoreAll(): Promise<void> {
+		this.hidden = emptyHiddenItems();
+		await this.persist();
 	}
 
-	/** 存盘并重画：同一个开关可能出现在两层里，重画才能让两处一致 */
+	/** 存盘并重画列表：同一个开关可能出现在两个菜单页，切页时会按当前状态重画 */
 	private async persist(): Promise<void> {
-		await this.config.save({ hidden: this.hidden, ownItems: this.ownItems });
-		this.render();
+		await this.config.save({
+			hidden: this.hidden,
+			ownItems: this.ownItems,
+			addedCommands: this.added,
+		});
+		this.renderList();
 	}
 }
