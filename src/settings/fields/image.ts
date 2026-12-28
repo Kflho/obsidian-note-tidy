@@ -65,7 +65,7 @@ export const IMAGE_SECTION: FieldSection = {
 				{
 					key: 'vaultConvertFormat',
 					name: '图片格式转换的目标格式',
-					desc: '两条格式转换命令与「整理图片」都使用这个格式。',
+					desc: '导入、粘贴、两条转换命令与「整理图片」共用。',
 					control: {
 						type: 'dropdown',
 						options: {
@@ -104,13 +104,13 @@ export const IMAGE_SECTION: FieldSection = {
 				{
 					key: 'convertImportedImages',
 					name: '导入的图片转成目标格式',
-					desc: '转换在写入仓库前完成；无法解码时保留原格式。默认开启。',
+					desc: '写入仓库前转换格式并压缩同格式图片；已优化的图片跳过。默认开启。',
 					control: { type: 'toggle' },
 				},
 				{
 					key: 'tidyConvertFormat',
 					name: '整理时转换图片格式',
-					desc: '整理图片时转换格式，文件名与链接保持不变。默认开启。',
+					desc: '整理图片时转换格式并压缩同格式图片；已优化的图片跳过。默认开启。',
 					control: { type: 'toggle' },
 				},
 			],

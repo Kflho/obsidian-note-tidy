@@ -120,20 +120,33 @@ export const RULE_SECTIONS: RuleSection[] = [
 			},
 			{
 				id: 'image.convert',
-				name: '图片格式转换：插件自带的 canvas 编码器（导入 / 粘贴 / 两条命令 /「整理图片」共用）',
+				name: '图片格式转换与优化：插件自带的 canvas 编码器（导入 / 粘贴 / 两条命令 /「整理图片」共用）',
 				spec: null,
 				status: 'done',
 				switchKeys: ['convertImportedImages', 'vaultConvertFormat', 'convertQuality', 'tidyConvertFormat', 'pngquantPath', 'pngquantQuality'],
 				impl: {
 					file: 'src/image/convert.ts',
 					symbols: [
-						'convertImageBytes', 'convertVaultImage', 'convertPlanFrom', 'plannedExtension',
+						'convertImageBytes', 'convertVaultImage', 'optimizeVaultImage', 'convertPlanFrom', 'plannedExtension',
 						'targetExtension', 'convertedFileName', 'shouldConvertFile', 'selectConvertibleImages',
-						'looksLikeFormat', 'formatLabel', 'encodeWithCanvas',
+						'selectPendingImages', 'SAME_FORMAT_MIN_SAVING', 'looksLikeFormat', 'formatLabel', 'encodeWithCanvas',
 					],
 				},
-				tests: ['test/image-convert.test.ts', 'test/image-transfer.test.ts', 'test/image-tidy.test.ts', 'test/commands.test.ts'],
-				note: '**不依赖任何别的插件**：解码 → 画到 canvas → `canvas.toBlob(mime, quality/100)`，这是浏览器自带的编码器（也是 Image Converter 转 webp/jpg/png 用的那一句）。以前这一层是借它的转码器（`imageProcessor.processImage` + 它的预设），2026-09 拆掉的理由有两条：① 它的转码器是**实例级状态**、经不起两次调用叠在一起，而它自己的粘贴处理又是并发执行的（`handlePaste` 里 `files.map(async …)`），一批图各算各的输出名、同一秒算出来的名字重复，后写的直接 `File already exists` 丢图（用户实测"粘两张只剩第一张"）；② 借它就得跟着它的预设走（目标格式、质量都在它那儿），它一关插件我们这边转格式就整条失效。四个入口共用同一个计划（`convertPlanFrom`：`vaultConvertFormat` + `convertQuality`，默认 webp / 75）：① **导入外部图片时同时转**（`convertImportedImages`，默认开）；② **粘贴进来的图片**（见 `image.paste-images`）；③ 命令 `convert-images-current-note` / `convert-images-entire-vault`（「把当前笔记 / 整个仓库的图片转换为指定格式」，当前笔记那条用来先在一篇上试）；④ **「整理图片」里的转换那一步**（`tidyConvertFormat`，默认开）—— 它在"合并重复副本"之后执行：马上要被合并掉的副本不必白转一趟。三条硬规矩：① **`.gif` 一律不转**（canvas 转出来只有一帧，动图会被拍成静图，那是不可逆的损坏）；② 已经是目标格式的不再压一遍（避免代际失真）；③ **比原来大也照用** —— 目标格式统一本身就是目的：用户判定"这张图优化过没有"看的就是**它是不是 webp**（2026-09 用户明确要的："对齐到 webp，这是我目前判定是否优化过的判据"）。另外三条工程上的取舍：**先转换、再写入磁盘**（不产生谁也指不到的中间 png，也不需要删除步骤）；**名字按最终扩展名生成**（`plannedExtension` 先问一句"这张图最终是什么格式"，命名只处理"文件最终会有的名字"，重名时它自己往后推一秒 —— 按源扩展名生成会让同一秒里的 png 与 jpg 各占一个名字，而两张最终都叫 `xxx.webp`，见 `image.unique-name`）；**解不开的格式按原样留着**（HEIC / TIFF 这类 Chromium 原生不支持的，`decodeImage` 两条路都试过才放弃，图片一个字节都不会丢）。它比我们多的能力（AVIF 走 ffmpeg、pngquant、非破坏性缩放）我们不做：要做那些的用户继续用 Image Converter 自己，两边互不干涉',
+				tests: ['test/image-convert.test.ts', 'test/image-marker.test.ts', 'test/image-transfer.test.ts', 'test/image-tidy.test.ts', 'test/commands.test.ts'],
+				note: '**不依赖任何别的插件**：解码 → 画到 canvas → `canvas.toBlob(mime, quality/100)`，这是浏览器自带的编码器（也是 Image Converter 转 webp/jpg/png 用的那一句）。以前这一层是借它的转码器（`imageProcessor.processImage` + 它的预设），2026-09 拆掉的理由有两条：① 它的转码器是**实例级状态**、经不起两次调用叠在一起，而它自己的粘贴处理又是并发执行的（`handlePaste` 里 `files.map(async …)`），一批图各算各的输出名、同一秒算出来的名字重复，后写的直接 `File already exists` 丢图（用户实测"粘两张只剩第一张"）；② 借它就得跟着它的预设走（目标格式、质量都在它那儿），它一关插件我们这边转格式就整条失效。四个入口共用同一个计划（`convertPlanFrom`：`vaultConvertFormat` + `convertQuality`，默认 webp / 75）：① **导入外部图片时同时转**（`convertImportedImages`，默认开）；② **粘贴进来的图片**（见 `image.paste-images`）；③ 命令 `convert-images-current-note` / `convert-images-entire-vault`（「把当前笔记 / 整个仓库的图片转换为指定格式」，当前笔记那条用来先在一篇上试）；④ **「整理图片」里的转换那一步**（`tidyConvertFormat`，默认开）—— 它在"合并重复副本"之后执行：马上要被合并掉的副本不必白转一趟。三条规则：① **`.gif` 与动画 WebP 不转换**（canvas 只绘制第一帧，动图会变成静图且无法恢复）；② **已按同一计划优化过的不再压缩**，计划指纹（格式 + 质量 / pngquant 质量档）写在图片元数据里（见 `image.optimize-mark`）：相同计划再次遇到同一张图时读到一致标记就跳过，粘贴进来本来就是 webp 的图片也会先按目标质量优化一次；③ **格式转换采用编码结果（即使比原来大）**，目标格式统一优先；**同格式重压只采用收益达到 10%（`SAME_FORMAT_MIN_SAVING`）的结果**，收益不足时保留原图像素、只写标记，避免旧图被反复有损压缩而逐代失真（2026-12 实测：WebP 质量 75 同质量重压每代只小 0.5%–1%，pngquant 二次压缩只小 6.6%，质量 95 的 WebP 压到 75 省 36%）。候选筛选先按扩展名（`shouldConvertFile`：同格式 WebP / JPEG 与 PNGQUANT 也进入候选），再由 `selectPendingImages` 读取同格式与 PNG 候选的字节、排除已优化和动画 WebP；执行阶段用 `optimizeVaultImage` 返回 `kept`，区分实际转换与只写标记。另外三条工程上的取舍：**先转换、再写入磁盘**（不产生谁也指不到的中间 png，也不需要删除步骤）；**名字按最终扩展名生成**（`plannedExtension` 先问一句"这张图最终是什么格式"，命名只处理"文件最终会有的名字"，重名时它自己往后推一秒 —— 按源扩展名生成会让同一秒里的 png 与 jpg 各占一个名字，而两张最终都叫 `xxx.webp`，见 `image.unique-name`）；**解不开的格式按原样留着**（HEIC / TIFF 这类 Chromium 原生不支持的，`decodeImage` 两条路都试过才放弃，图片一个字节都不会丢）。它比我们多的能力（AVIF 走 ffmpeg、pngquant、非破坏性缩放）我们不做：要做那些的用户继续用 Image Converter 自己，两边互不干涉',
+			},
+			{
+				id: 'image.optimize-mark',
+				name: '图片优化标记：把优化计划写进 PNG / JPEG / WebP 元数据，相同计划跳过',
+				spec: null,
+				status: 'done',
+				switchKeys: [],
+				impl: {
+					file: 'src/image/optimize-mark.ts',
+					symbols: ['optimizationStamp', 'isOptimizedFor', 'readOptimizationMarker', 'writeOptimizationMarker', 'isAnimatedWebp'],
+				},
+				tests: ['test/image-marker.test.ts', 'test/image-convert.test.ts', 'test/pngquant.test.ts', 'test/image-transfer.test.ts'],
+				note: '**用途**：扩展名只能区分"是不是目标格式"，无法区分"这张同格式图片是否已优化过"。目标格式为 WebP 时，本来就是 webp 的粘贴图片会被跳过；目标格式为 PNG（pngquant）时扩展名始终是 `.png`，每次整理都会重新量化同一张图并逐代失真（2026-12 用户报告的重复压缩风险）。**写法**：计划指纹 `note-tidy:v1:{格式}:{质量}`（PNGQUANT 用质量档 `65-80`）写入容器元数据——PNG 的 `tEXt` 块（关键字 `NoteTidy`，放在 `IEND` 之前）、JPEG 的 `COM` 段（`SOI` 之后）、WebP 的 RIFF `NTID` 块（末尾，同时更新 RIFF 大小字段）；同名同计划读到一致标记即跳过，格式或质量设置变化后重新处理；容器解析失败返回 `null`，调用方保留原字节。**动画 WebP**：`ANIM` / `ANMF` 块或 `VP8X` 动画标志位任一命中即视为动图，编码前排除（`isAnimatedWebp`）。2026-12 用 Pillow 生成的真实 PNG / JPEG / WebP（含透明通道与动画 WebP）验证：写入标记后像素、模式、尺寸与动画帧数不变',
 			},
 			{
 				id: 'image.paste-images',
@@ -162,7 +175,7 @@ export const RULE_SECTIONS: RuleSection[] = [
 					],
 				},
 				tests: ['test/pngquant.test.ts', 'test/image-convert.test.ts'],
-				note: '**只调系统里装的那份，不捆绑、不下载**：pngquant 是 GPL / 商业双许可的外部可执行文件（[pngquant.org](https://pngquant.org/)），打进 0-BSD 的社区插件里既改变整个分发包的许可、又要多背 1 MB 的 base64（市场安装只拉 main.js / manifest / styles 三个文件，二进制只能编进 main.js）。**用户装，插件负责找到它**：设置里填了就用填的那个（完整路径或命令名都行），**留空＝先在 `PATH` 里找 `pngquant`，再退到几个常见安装位置**（`pngquantCandidates`：Windows 的 `%LOCALAPPDATA%\\Programs\\pngquant`、choco、scoop、winget 链接目录；macOS 的 brew 两处；Linux 的 `/usr/bin` 等 —— 只列**真实存在**的那些，免得白起进程）。这一条是刻意比 Image Converter 多做的：它只处理设置里那个完整路径，连 `PATH` 都不找，所以"装好了但没配路径"在那边等于没装。动手之前**先探一次**（`probePngquant`，执行 `<候选> --version`，5 秒超时，探测结果记在模块里供 `runPngquant` 复用）：两条转换命令与「整理图片」探不到就**整步不做并提示去装 / 去填路径**（不让几十张图一张张"跳过"完再报个含糊数字），导入与粘贴那两条路探不到就按原格式入库（不打断用户正在干的事）。调用方式照抄 Image Converter（实测它的实现）：`pngquant --quality <min-max> -`，PNG 从 stdin 进、压缩后的 PNG 从 stdout 出；质量档是 `min-max` 字符串（默认 `65-80`）而不是我们那套 0–100 单值。**退出码非 0 一律按原图处理**：质量够不到 min 时 pngquant 会原样吐 24-bit PNG 并 `exit 99`（官方文档明说），那正是"压不动"的信号，我们按原图留着 —— 与 Image Converter 的 `code !== 0 → 抛错 → 原图` 同一个结果。三条边界：① **只接 PNG 源**（它只支持 PNG，喂 jpg 进去只会报错退出，`shouldConvertFile` 里挡掉），并且不套"已是目标格式就不转"——压 PNG 正是它的活；② 输出仍是 `.png`，所以库里已有的图**名字不变**，`convertVaultImage` 会跳过改名那一步、直接写回内容（拿同一路径去 `renameFile` 只会得到一次多余的报错）；③ 找不到可执行文件时**同一句提示只唠叨一次**（一批几十张图共用，控制台只出一条）',
+				note: '**只调系统里装的那份，不捆绑、不下载**：pngquant 是 GPL / 商业双许可的外部可执行文件（[pngquant.org](https://pngquant.org/)），打进 0-BSD 的社区插件里既改变整个分发包的许可、又要多背 1 MB 的 base64（市场安装只拉 main.js / manifest / styles 三个文件，二进制只能编进 main.js）。**用户装，插件负责找到它**：设置里填了就用填的那个（完整路径或命令名都行），**留空＝先在 `PATH` 里找 `pngquant`，再退到几个常见安装位置**（`pngquantCandidates`：Windows 的 `%LOCALAPPDATA%\\Programs\\pngquant`、choco、scoop、winget 链接目录；macOS 的 brew 两处；Linux 的 `/usr/bin` 等 —— 只列**真实存在**的那些，免得白起进程）。这一条是刻意比 Image Converter 多做的：它只处理设置里那个完整路径，连 `PATH` 都不找，所以"装好了但没配路径"在那边等于没装。动手之前**先探一次**（`probePngquant`，执行 `<候选> --version`，5 秒超时，探测结果记在模块里供 `runPngquant` 复用）：两条转换命令与「整理图片」探不到就**整步不做并提示去装 / 去填路径**（不让几十张图一张张"跳过"完再报个含糊数字），导入与粘贴那两条路探不到就按原格式入库（不打断用户正在干的事）。调用方式照抄 Image Converter（实测它的实现）：`pngquant --quality <min-max> -`，PNG 从 stdin 进、压缩后的 PNG 从 stdout 出；质量档是 `min-max` 字符串（默认 `65-80`）而不是我们那套 0–100 单值。**退出码非 0 一律按原图处理**：质量够不到 min 时 pngquant 会原样吐 24-bit PNG 并 `exit 99`（官方文档明说），那正是"压不动"的信号，我们按原图留着 —— 与 Image Converter 的 `code !== 0 → 抛错 → 原图` 同一个结果。四条边界：① **只接 PNG 源**（它只支持 PNG，喂 jpg 进去只会报错退出，`shouldConvertFile` 里挡掉），并且不套"已是目标格式就不转"——压 PNG 正是它的活；② 输出仍是 `.png`，所以库里已有的图**名字不变**，`optimizeVaultImage` 会跳过改名那一步、直接写回内容；③ **同格式压缩也按 10% 收益门槛取舍并写标记**：已按当前质量档压过的 PNG 直接跳过（`isOptimizedFor`），二次压缩收益不足 10% 时保留原图像素、只写标记（2026-12 实测同一张 PNG 二次 pngquant 只小 6.6%，按旧逻辑反复压会逐代失真）；④ 找不到可执行文件时**同一句提示只记录一次**（一批几十张图共用，控制台只出一条）',
 			},
 			{
 				id: 'image.attachment-folder',
@@ -271,7 +284,7 @@ export const RULE_SECTIONS: RuleSection[] = [
 					],
 				},
 				tests: ['test/image-dedupe.test.ts', 'test/image-tidy.test.ts', 'test/commands.test.ts'],
-				note: '三个入口，同一个任务 `ImageTasks.tidyImages`：① 命令 `tidy-images`（「整理图片（转换格式 + 合并重复副本 + 清理没人引用的附件）」，名字在 `ui/image-menu.ts` 的 `TIDY_IMAGES_LABEL` 里只写一份）—— 先弹确认框；② 文件 / 文件夹右键的「图片功能」二级栏（2026-09 补齐：它不吃右键点的是哪个文件，合并与转换都是全库范围，所以两条路给的是同一件事，同样先弹确认框）；③ **左侧栏图标**（`tidyImagesRibbonIcon`，默认开）—— **一键整理**、不弹确认框（图标沿用 `image-file`，与 Clear Unused Images 那个按钮一样，方便用户直接换掉它）。四步固定顺序：**① 改写引用 → ② 删掉多余的副本 → ③ 转换格式 → ④ **清理没人引用的图片**（`image.unused`，自己实现，不调别家命令）**。①② 不能反（反了会留下断链）；**③ 排在合并之后**是 2026-09 并入格式转换时定的：马上要被合并掉的副本不必白转一趟（待转清单先按路径排掉 `dropFiles`，否则对已经进回收站的文件读盘只会得到一次"失败"，把结果里的数字弄脏），改名仍使用 Obsidian 原生 `fileManager.renameFile`，链接自动更新；④ 排最后，前面两步刚把多余的副本删掉，这时清一遍最干净。**只合并同一文件夹里的**：同目录的孪生文件是"同一张图粘了两次"（时间戳差几秒），纯浪费；跨目录的同图是 `image.organize` 特意给每篇笔记拷的副本（笔记走到哪儿都自带图片），删了反而破坏设计。判定"内容相同"分两步：先按 **目录 + 字节数** 粗分组（不读盘），再在组内**逐字节比对** —— 不用哈希（省掉 crypto 依赖，也没有"碰撞把两张不同的图判成一张"的理论风险）。留哪张看**引用次数**（一样多取名字最小的，保证结果可复现）；改写覆盖 `![[名]]`（含 `|尺寸`）、`[[名]]`、`![](.../名)` 与 canvas 的 `"file"`，按名字替换并用 `(?<![\\w.-])…(?![\\w.])` 卡住词边界（挡住长名字的一部分）。副本使用 `fileManager.trashFile`（用户设置的删除方式）。转换那一步的规矩见 `image.convert`（动图不转、已是目标格式不转、没省下空间就用原图），开关是 `tidyConvertFormat`（默认开），目标格式读不出来时**整步跳过**并把原因写进结果提示（`readConversion` 只读不弹通知 —— 批量期间的通知会被 `NoticeSuppressor` 挡掉）。最后若 `autoClearUnusedImages` 打开，就调我们自己的 `clearUnusedImages` 清一遍"没人引用的图片"（判定与保守之处见 `image.unused`；单张删不掉只记日志，不影响合并结果）。结果提示按**实际发生了什么**拼（合并 / 转换 / 清理各一句），什么都没做时说"没有需要整理的图片"',
+				note: '三个入口，同一个任务 `ImageTasks.tidyImages`：① 命令 `tidy-images`（「整理图片（转换格式 + 合并重复副本 + 清理没人引用的附件）」，名字在 `ui/image-menu.ts` 的 `TIDY_IMAGES_LABEL` 里只写一份）—— 先弹确认框；② 文件 / 文件夹右键的「图片功能」二级栏（2026-09 补齐：它不吃右键点的是哪个文件，合并与转换都是全库范围，所以两条路给的是同一件事，同样先弹确认框）；③ **左侧栏图标**（`tidyImagesRibbonIcon`，默认开）—— **一键整理**、不弹确认框（图标沿用 `image-file`，与 Clear Unused Images 那个按钮一样，方便用户直接换掉它）。四步固定顺序：**① 改写引用 → ② 删掉多余的副本 → ③ 转换格式 → ④ **清理没人引用的图片**（`image.unused`，自己实现，不调别家命令）**。①② 不能反（反了会留下断链）；**③ 排在合并之后**是 2026-09 并入格式转换时定的：马上要被合并掉的副本不必白转一趟（待转清单先按路径排掉 `dropFiles`，否则对已经进回收站的文件读盘只会得到一次"失败"，把结果里的数字弄脏），改名仍使用 Obsidian 原生 `fileManager.renameFile`，链接自动更新；④ 排最后，前面两步刚把多余的副本删掉，这时清一遍最干净。**只合并同一文件夹里的**：同目录的孪生文件是"同一张图粘了两次"（时间戳差几秒），纯浪费；跨目录的同图是 `image.organize` 特意给每篇笔记拷的副本（笔记走到哪儿都自带图片），删了反而破坏设计。判定"内容相同"分两步：先按 **目录 + 字节数** 粗分组（不读盘），再在组内**逐字节比对** —— 不用哈希（省掉 crypto 依赖，也没有"碰撞把两张不同的图判成一张"的理论风险）。留哪张看**引用次数**（一样多取名字最小的，保证结果可复现）；改写覆盖 `![[名]]`（含 `|尺寸`）、`[[名]]`、`![](.../名)` 与 canvas 的 `"file"`，按名字替换并用 `(?<![\\w.-])…(?![\\w.])` 卡住词边界（挡住长名字的一部分）。副本使用 `fileManager.trashFile`（用户设置的删除方式）。转换那一步的规矩见 `image.convert`（动图与动画 WebP 不转、已按同一计划优化过的不再压、格式转换采用编码结果、同格式重压按 10% 收益门槛取舍），开关是 `tidyConvertFormat`（默认开），目标格式读不出来时**整步跳过**并把原因写进结果提示（`readConversion` 只读不弹通知 —— 批量期间的通知会被 `NoticeSuppressor` 挡掉）。最后若 `autoClearUnusedImages` 打开，就调我们自己的 `clearUnusedImages` 清一遍"没人引用的图片"（判定与保守之处见 `image.unused`；单张删不掉只记日志，不影响合并结果）。结果提示按**实际发生了什么**拼（合并 / 转换 / 清理各一句），什么都没做时说"没有需要整理的图片"',
 			},
 			{
 				id: 'image.unused',

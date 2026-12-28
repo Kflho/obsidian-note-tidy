@@ -1,6 +1,7 @@
 import { App, TFile } from 'obsidian';
 import { MANAGED_IMAGE_EXTENSIONS } from './constants';
 import { vaultPathFor } from './naming';
+import { isAnimatedWebp, isOptimizedFor, optimizationStamp, writeOptimizationMarker } from './optimize-mark';
 import { DEFAULT_PNGQUANT_QUALITY, runPngquant } from './pngquant';
 import type { PngquantRunner, PngquantSettings } from './pngquant';
 
@@ -23,16 +24,30 @@ import type { PngquantRunner, PngquantSettings } from './pngquant';
  * 它真正比我们多出来的能力（AVIF 走 ffmpeg、pngquant、HEIC/TIFF 解码、非破坏性缩放）
  * 我们不做：解不了的格式按原样留着，用户要那些就继续用 Image Converter 自己。
  *
- * ## 两条硬规矩
+ * ## 幂等与代际失真
  *
- * 1. **`.gif` 一律不转** —— canvas 转出来只有一帧，动图会被拍成静图，那是不可逆的损坏；
- * 2. **已经是目标格式的不再压一遍**（代际失真）。
+ * 此前判断"优化过没有"只看扩展名（是不是目标格式）：目标格式是 WebP 时，本来就是 webp 的
+ * 图片（例如粘贴进来的）会被直接跳过，大小没有优化；目标格式是 PNG（pngquant）时扩展名
+ * 始终是 `.png`，每次整理都会把同一张 PNG 再压一遍，造成逐代失真。2026-12 改为把优化计划
+ * 写进图片元数据（见 `image/optimize-mark.ts`）：相同计划再次遇到同一张图时读到一致标记
+ * 就跳过，只有设置变化（格式或质量不同）才重新处理。
  *
- * "转完更大"**不拦**：一律用转换结果。目标格式统一本身就是目的 —— 用户判定
- * "这张图优化过没有"看的就是**它是不是 webp**（2026-09 用户明确要的："对齐到 webp，
- * 这是我目前判定是否优化过的判据"）。代价是极少数已经压得很狠的图转完会略大一点，
- * 换来的是全库格式一致、一眼能看出优化没优化。
+ * ## 三条规则
+ *
+ * 1. **`.gif` 与动画 WebP 不转换**：canvas 只绘制第一帧，动图会变成静图且无法恢复；
+ * 2. **已按同一计划优化过的图片不再压缩**：格式转换后文件名带新扩展名，同格式重压靠标记跳过；
+ * 3. **格式转换采用编码结果（即使比原来大）；同格式重压只采用收益达到
+ *    `SAME_FORMAT_MIN_SAVING` 的结果**。收益门槛来自实测：2026-12 用 Pillow 对同一张
+ *    800×600 截图重复压缩，WebP 质量 75 同质量重压每代只小 0.5%–1%，pngquant 二次压缩
+ *    只小 6.6%；质量 95 的 WebP 压到 75 省 36%，PNG 首次 pngquant 省 91%。门槛取 10%，
+ *    已压过的图片达不到门槛而跳过，只压有压缩空间的图片。
  */
+
+/**
+ * 同格式重压的最小收益比例：结果至少比原图小 10% 才采用。
+ * 实测依据见文件头；格式转换不受此门槛限制（目标格式统一优先）。
+ */
+export const SAME_FORMAT_MIN_SAVING = 0.1;
 
 /**
  * 我们能编出来的目标格式：canvas 的三种 + **PNG（pngquant）**。
@@ -167,15 +182,15 @@ export function convertedFileName(name: string, format: string): string | null {
 }
 
 /**
- * 这张图该不该转（纯判定）。
+ * 这张图在扩展名层面该不该处理（纯判定，不读文件内容）。
  *
- * - **已经是目标格式的不转**（再压一遍只会一代比一代糊）；
- * - **`.gif` 一律不转**（动图会被拍成一张静图，不可逆）；
+ * - **已经是目标格式的**：WebP / JPEG 仍可能做一次同格式压缩（真正压过没有由标记判断，
+ *   见 `selectPendingImages` 与 `convertImageBytes`）；PNG 目标不重编码；PNGQUANT 专压 PNG；
+ * - **`.gif` 一律不转**（动图会被拍成一张静图，不可逆）；动画 WebP 在读到字节后再挡；
  * - 没有扩展名 / 不在受管位图清单里的不转（svg 这类矢量图当文本处理更合适）。
  *
- * `PNGQUANT` 是唯一例外：它**专压 PNG**，所以"已经是 png"正是它的活（不套上面第一条），
- * 反过来**只接 PNG 源** —— pngquant 只支持 PNG，喂别的格式进去只会报错退出（Image Converter
- * 那边也是这样：非 PNG 源走进 pngquant 就失败，退回原图）。
+ * `PNGQUANT` **只接 PNG 源** —— pngquant 只支持 PNG，喂别的格式进去只会报错退出
+ * （Image Converter 那边也是这样：非 PNG 源走进 pngquant 就失败，退回原图）。
  */
 export function shouldConvertFile(name: string, plan: ConvertPlan | null): boolean {
 	if (!plan) return false;
@@ -186,29 +201,75 @@ export function shouldConvertFile(name: string, plan: ConvertPlan | null): boole
 	if (current === 'gif') return false;
 	if (!(MANAGED_IMAGE_EXTENSIONS as readonly string[]).includes(current)) return false;
 	if (plan.format === 'PNGQUANT') return current === 'png';
-	return current !== ext;
+	if (current === ext) return plan.format === 'WEBP' || plan.format === 'JPEG';
+	return true;
 }
 
 /**
- * 这张图最终会是什么扩展名（不带点）：会转格式就是目标格式那个，不转时 `null`。
+ * 这张图最终会是什么扩展名（不带点）：会换扩展名就是目标格式那个，不换时 `null`。
  *
  * 用途只有一个 —— 起名字**之前**先问一句（`transfer.ts` 的导入循环）：写入磁盘的是
  * 目标格式那个文件，命名就得按最终扩展名来。按源扩展名生成会出这种事：同一秒里的
  * png 与 jpg 只差扩展名，两个名字各自"没被占"，可两张最终都叫 `xxx.webp`
  * （2026-09 用户报告的"粘贴多张图只有第一张转了 webp"）。
+ *
+ * 同格式优化不换扩展名，返回 `null`，命名沿用原扩展名。
  */
 export function plannedExtension(fileName: string, plan: ConvertPlan | null): string | null {
 	if (!plan || !shouldConvertFile(fileName, plan)) return null;
-	return targetExtension(plan.format);
+	const target = targetExtension(plan.format);
+	if (!target || extensionOf(fileName) === target) return null;
+	return target;
 }
 
-/** 全库扫描用：这批文件里哪些该转换（纯判定，便于测试） */
+/** 全库扫描用：这批文件里哪些该转换或尝试优化（纯判定，便于测试） */
 export function selectConvertibleImages<T extends { name: string; extension: string }>(
 	files: T[],
 	plan: ConvertPlan
 ): T[] {
 	const managed = new Set<string>(MANAGED_IMAGE_EXTENSIONS);
 	return files.filter(file => managed.has(file.extension.toLowerCase()) && shouldConvertFile(file.name, plan));
+}
+
+/**
+ * 在扩展名候选里再排除已按当前计划优化过、以及动画 WebP 的文件。
+ *
+ * 需要读字节判断的两类：同格式优化（WebP / JPEG）与 PNGQUANT（PNG 同名重压）——
+ * 读标记、看是否带动画块；其余格式转换的候选不读字节，留给 `convertImageBytes` 处理。
+ */
+export async function selectPendingImages<T extends { name: string; extension: string; path: string }>(
+	app: App,
+	files: T[],
+	plan: ConvertPlan | null
+): Promise<T[]> {
+	if (!plan) return [];
+	const target = targetExtension(plan.format);
+	if (!target) return [];
+	const pending: T[] = [];
+	for (const file of selectConvertibleImages(files, plan)) {
+		const current = extensionOf(file.name);
+		const needsBytes = plan.format === 'PNGQUANT' || current === target || current === 'webp';
+		if (!needsBytes) {
+			pending.push(file);
+			continue;
+		}
+		const vaultFile = app.vault.getAbstractFileByPath(file.path);
+		if (!(vaultFile instanceof TFile)) {
+			pending.push(file);
+			continue;
+		}
+		try {
+			const bytes = await app.vault.readBinary(vaultFile);
+			if (isAnimatedWebp(bytes)) continue;
+			if ((plan.format === 'PNGQUANT' || current === target) && isOptimizedFor(bytes, plan)) continue;
+			pending.push(file);
+		} catch (err) {
+			// 读取失败时保留在清单里：执行阶段按失败计数并记日志
+			console.error(`⚠️ 读取图片失败，保留在待处理清单里：${file.path}`, err);
+			pending.push(file);
+		}
+	}
+	return pending;
 }
 
 /** 编码结果是不是真的那个格式（按魔数判断，别信编码器说了什么） */
@@ -315,11 +376,16 @@ export const encodeWithCanvas: EncodeImage = async (request: EncodeRequest) => {
  * "先转换、再写入磁盘"是刻意的：先按原格式写进仓库再转换，中间那一刻会多出一个谁也指不到的
  * png（同步插件可能已经把它传走了），转完还得把它删掉 —— 走内存既没有中转文件，也不需要删除步骤。
  *
+ * 同格式重压（WebP → WebP、JPEG → JPEG、pngquant 压 PNG）只采用收益达到
+ * `SAME_FORMAT_MIN_SAVING` 的结果；收益不足时保留原图像素、只写入标记，下一次直接跳过。
+ * 格式转换（换扩展名）仍采用编码结果，即使比原图大。
+ *
  * @param input 原文件名（含扩展名，用来判格式）、原始字节，以及要放到哪个附件夹
  * @param plan `null` = 不转换（调用方没开这一步）
  * @param encode 编码器（默认 canvas；测试里换成替身）
  * @param pngquant 目标格式是 `PNGQUANT` 时用的执行器（默认真执行 pngquant；测试里换成替身）
- * @returns 转换后的文件名 + 字节；没转（不接的格式 / 动图 / 已是目标格式 / 重名 / 解不开）时 `null`
+ * @returns 转换后的文件名 + 字节（`kept: true` 表示保留原图像素、只写入了优化标记）；
+ *   没处理（不接的格式 / 动图 / 已优化过 / 重名 / 解不开）时 `null`
  */
 export async function convertImageBytes(
 	app: App,
@@ -327,9 +393,11 @@ export async function convertImageBytes(
 	plan: ConvertPlan | null,
 	encode: EncodeImage = encodeWithCanvas,
 	pngquant: PngquantRunner = runPngquant
-): Promise<{ name: string; bytes: ArrayBuffer } | null> {
+): Promise<{ name: string; bytes: ArrayBuffer; kept?: boolean } | null> {
 	if (!plan) return null;
 	if (!shouldConvertFile(input.name, plan)) return null;
+	if (isAnimatedWebp(input.bytes)) return null;
+	if (isOptimizedFor(input.bytes, plan)) return null;
 
 	const targetName = convertedFileName(input.name, plan.format);
 	if (!targetName) return null;
@@ -337,15 +405,16 @@ export async function convertImageBytes(
 	const targetPath = vaultPathFor(input.folder ?? '', targetName);
 	// 重名就放弃：宁可按原格式留着，也不覆盖仓库里已有的文件。
 	// 例外：**要转的就是自身**（pngquant 原地压 PNG，`a.png` → `a.png`）—— 那时目标路径
-	// 当然"已经存在"，正是我们要覆盖的那份内容（`convertVaultImage` 会把 `selfPath` 传进来）
+	// 当然"已经存在"，正是我们要覆盖的那份内容（`optimizeVaultImage` 会把 `selfPath` 传进来）
 	if (targetPath !== input.selfPath && app.vault.getAbstractFileByPath(targetPath)) return null;
 
+	const current = extensionOf(input.name);
 	// PNGQUANT 这个处理路径不画 canvas：pngquant 直接读取 PNG 字节、吐压缩后的 PNG
 	const bytes = plan.format === 'PNGQUANT' && plan.pngquant
 		? await pngquant(plan.pngquant, input.bytes)
 		: await encode({
 			bytes: input.bytes,
-			sourceMime: mimeForExtension(extensionOf(input.name)),
+			sourceMime: mimeForExtension(current),
 			targetMime: MIME_FOR_FORMAT[plan.format],
 			quality: plan.quality,
 		});
@@ -353,17 +422,82 @@ export async function convertImageBytes(
 	// 编码器没按要求给（解不开、原样返回了输入）：当没转
 	const expected = plan.format === 'PNGQUANT' ? 'PNG' : plan.format;
 	if (!looksLikeFormat(bytes, expected)) return null;
-	// 比原来大也照用：目标格式统一本身就是目的（见文件头"两条硬规矩"）
 
-	return { name: targetName, bytes };
+	const stamp = optimizationStamp(plan);
+	const targetExt = targetExtension(plan.format);
+	const sameFormat = targetExt !== null && current === targetExt;
+	if (!sameFormat) {
+		// 格式转换：比原来大也照用，目标格式统一本身就是目的；能写标记就写上
+		return { name: targetName, bytes: writeOptimizationMarker(bytes, stamp) ?? bytes };
+	}
+
+	const markedEncoded = writeOptimizationMarker(bytes, stamp);
+	if (markedEncoded
+		&& markedEncoded.byteLength <= input.bytes.byteLength * (1 - SAME_FORMAT_MIN_SAVING)) {
+		return { name: targetName, bytes: markedEncoded };
+	}
+	// 收益不足：保留原图像素，写入当前计划的标记，避免下次重复压缩
+	const markedOriginal = writeOptimizationMarker(input.bytes, stamp);
+	if (!markedOriginal) return null;
+	return { name: targetName, bytes: markedOriginal, kept: true };
+}
+
+/** 单张图片的优化结果：`kept` 表示只写了标记，画面内容未改 */
+export interface OptimizeOutcome {
+	name: string;
+	kept: boolean;
 }
 
 /**
- * 转换**仓库里已有的一张图片**：转好之后改名（换扩展名）并写回内容。
+ * 优化 / 转换**仓库里已有的一张图片**：改好之后改名（换扩展名）并写回内容。
  *
  * 改名走 Obsidian 自己的 `fileManager.renameFile` —— 它会跟着更新全库链接
- * （wikilink、Markdown 链接、canvas），比我们自己写正则替换靠谱得多。
- * 目标格式与源格式相同时（pngquant 压 PNG：`a.png` → `a.png`）没有改名这一步，直接写回内容。
+ * （wikilink、Markdown 链接、canvas），比我们自己写正则替换可靠。
+ * 目标格式与源格式相同（pngquant 压 PNG、同格式重压）时没有改名这一步，直接写回内容。
+ *
+ * @param pngquant 目标格式是 `PNGQUANT` 时用的执行器（默认真执行 pngquant；测试里换成替身）
+ * @returns 优化结果；没处理 / 处理不了时 `null`
+ */
+export async function optimizeVaultImage(
+	app: App,
+	file: TFile,
+	plan: ConvertPlan | null,
+	encode: EncodeImage = encodeWithCanvas,
+	pngquant: PngquantRunner = runPngquant
+): Promise<OptimizeOutcome | null> {
+	if (!plan) return null;
+
+	const converted = await convertImageBytes(
+		app,
+		{
+			name: file.name,
+			bytes: await app.vault.readBinary(file),
+			folder: file.parent?.path ?? '',
+			// 要处理的是自身：pngquant 原地压 PNG、同格式重压时"目标路径已存在"是正常的
+			selfPath: file.path,
+		},
+		plan,
+		encode,
+		pngquant
+	);
+	if (!converted) return null;
+
+	const folder = file.parent?.path ?? '';
+	const newPath = vaultPathFor(folder, converted.name);
+	// 目标格式与源格式相同时没有改名这回事，直接写回内容即可 ——
+	// 拿同一个路径去 renameFile 只会得到一次多余的报错
+	if (newPath !== file.path) {
+		await app.fileManager.renameFile(file, newPath);
+	}
+
+	const renamed = app.vault.getAbstractFileByPath(newPath);
+	if (!(renamed instanceof TFile)) return null;
+	await app.vault.modifyBinary(renamed, converted.bytes);
+	return { name: converted.name, kept: converted.kept === true };
+}
+
+/**
+ * 转换**仓库里已有的一张图片**并返回最终文件名（`optimizeVaultImage` 的兼容入口）。
  *
  * @param pngquant 目标格式是 `PNGQUANT` 时用的执行器（默认真执行 pngquant；测试里换成替身）
  * @returns 转换后的文件名；没转 / 转不动时 `null`
@@ -375,33 +509,6 @@ export async function convertVaultImage(
 	encode: EncodeImage = encodeWithCanvas,
 	pngquant: PngquantRunner = runPngquant
 ): Promise<string | null> {
-	if (!plan) return null;
-
-	const converted = await convertImageBytes(
-		app,
-		{
-			name: file.name,
-			bytes: await app.vault.readBinary(file),
-			folder: file.parent?.path ?? '',
-			// 要转的是自身：pngquant 原地压 PNG 时"目标路径已存在"是正常的
-			selfPath: file.path,
-		},
-		plan,
-		encode,
-		pngquant
-	);
-	if (!converted) return null;
-
-	const folder = file.parent?.path ?? '';
-	const newPath = vaultPathFor(folder, converted.name);
-	// 目标格式与源格式相同时（pngquant 压 PNG：`a.png` → `a.png`）没有改名这回事，
-	// 直接写回内容即可 —— 拿同一个路径去 renameFile 只会得到一次多余的报错
-	if (newPath !== file.path) {
-		await app.fileManager.renameFile(file, newPath);
-	}
-
-	const renamed = app.vault.getAbstractFileByPath(newPath);
-	if (!(renamed instanceof TFile)) return null;
-	await app.vault.modifyBinary(renamed, converted.bytes);
-	return converted.name;
+	const outcome = await optimizeVaultImage(app, file, plan, encode, pngquant);
+	return outcome ? outcome.name : null;
 }

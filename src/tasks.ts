@@ -9,7 +9,7 @@ import type { ImageRef } from './image/scan';
 import { buildBasenameIndex, collectLinkedImageFiles, resolveImageLink } from './image/links';
 import { buildVaultBasenameMap } from './image/naming';
 import { getTargetAttachmentFolder } from './image/attachment-folder';
-import { convertVaultImage, formatLabel, selectConvertibleImages } from './image/convert';
+import { formatLabel, optimizeVaultImage, selectPendingImages, SAME_FORMAT_MIN_SAVING } from './image/convert';
 import type { ConvertPlan } from './image/convert';
 import { probePngquant } from './image/pngquant';
 import { organizeNoteImages } from './image/organize';
@@ -140,7 +140,10 @@ export interface TaskActions {	/** 转换外部绝对路径图片（逐篇，单
 }
 
 /** 转换前确认弹窗里那句警告（当前笔记 / 整个仓库共用） */
-const CONVERT_WARNING = '转换会重写图片文件并修改扩展名；动图与已是目标格式的图片保持原样。';
+const CONVERT_WARNING = '转换会重写图片文件并修改扩展名；动图与已优化过的图片保持原样。';
+
+/** 同格式压缩收益门槛的百分比（提示文案用） */
+const SAME_FORMAT_MIN_SAVING_PERCENT = Math.round(SAME_FORMAT_MIN_SAVING * 100);
 
 /** 目标格式选了 pngquant、系统里又找不到它时说的话（安装方式与路径设置都写清楚） */
 const PNGQUANT_MISSING_MESSAGE = '未找到 pngquant。请安装 pngquant，或在设置中填写其路径。';
@@ -388,9 +391,9 @@ export class ImageTasks implements TaskActions {
 		const ready = await this.prepareConversion();
 		if (!ready) return;
 
-		const targets = selectConvertibleImages(this.app.vault.getFiles(), ready.plan);
+		const targets = await selectPendingImages(this.app, this.app.vault.getFiles(), ready.plan);
 		if (targets.length === 0) {
-			new Notice(`所有图片都已是 ${ready.label} 格式。`);
+			new Notice(`所有图片都已是 ${ready.label} 格式或已优化过。`);
 			return;
 		}
 
@@ -398,7 +401,7 @@ export class ImageTasks implements TaskActions {
 			await this.runConversion(targets, ready);
 		}, {
 			title: '确认转换图片格式',
-			message: `发现 ${targets.length} 张图片不是 ${ready.label} 格式，确认转换？`,
+			message: `发现 ${targets.length} 张图片需要转换为 ${ready.label} 格式或优化大小，确认处理？`,
 			warning: CONVERT_WARNING,
 			confirmLabel: '确认转换',
 		}).open();
@@ -421,9 +424,9 @@ export class ImageTasks implements TaskActions {
 
 		const index = buildBasenameIndex(this.app);
 		const linked = await collectLinkedImageFiles(this.app, file, index);
-		const targets = selectConvertibleImages(linked, ready.plan);
+		const targets = await selectPendingImages(this.app, linked, ready.plan);
 		if (targets.length === 0) {
-			new Notice('没有需要转换格式的图片。');
+			new Notice('这篇笔记里没有需要转换或优化的图片。');
 			return;
 		}
 
@@ -431,7 +434,7 @@ export class ImageTasks implements TaskActions {
 			await this.runConversion(targets, ready);
 		}, {
 			title: '确认转换图片格式',
-			message: `这篇笔记里有 ${targets.length} 张图片不是 ${ready.label} 格式，确认转换？`,
+			message: `这篇笔记里有 ${targets.length} 张图片需要转换为 ${ready.label} 格式或优化大小，确认处理？`,
 			warning: CONVERT_WARNING,
 			confirmLabel: '确认转换',
 		}).open();
@@ -492,6 +495,7 @@ export class ImageTasks implements TaskActions {
 			},
 			async (ctx) => {
 				let converted = 0;
+				let kept = 0;
 				let skipped = 0;
 				let failed = 0;
 
@@ -499,9 +503,13 @@ export class ImageTasks implements TaskActions {
 					const file = targets[i];
 					if (file) {
 						try {
-							const name = await convertVaultImage(this.app, file, plan);
-							if (name) converted++;
-							else skipped++;
+							const outcome = await optimizeVaultImage(this.app, file, plan);
+							if (outcome) {
+								if (outcome.kept) kept++;
+								else converted++;
+							} else {
+								skipped++;
+							}
 						} catch (e) {
 							// 单张出错不拖垮整批：继续执行，最后一起汇报
 							failed++;
@@ -514,7 +522,10 @@ export class ImageTasks implements TaskActions {
 				if (converted > 0) {
 					ctx.progress.finish('转换完成');
 					let message = `已把 ${converted} 张图片转换为 ${label} 格式。`;
-					if (skipped > 0) message += `另有 ${skipped} 张图片未转换（已是目标格式、动图、无法解码或文件名重复），保留原样。`;
+					if (kept > 0) {
+						message += `另有 ${kept} 张图片压缩收益不足 ${SAME_FORMAT_MIN_SAVING_PERCENT}%，保留原图。`;
+					}
+					if (skipped > 0) message += `另有 ${skipped} 张图片未转换（动图、无法解码、文件名重复或已优化过），保留原样。`;
 					if (failed > 0) message += ` 有 ${failed} 张图片转换失败，详情见开发者控制台。`;
 					return message;
 				}
@@ -522,7 +533,10 @@ export class ImageTasks implements TaskActions {
 				if (failed > 0) {
 					return `没有图片转换成功，有 ${failed} 张图片转换失败，详情见开发者控制台。`;
 				}
-				return `没有需要转换格式的图片（可能已是目标格式、动图、无法解码或文件名重复）。`;
+				if (kept > 0) {
+					return `没有需要转换格式的图片；已检查 ${kept} 张图片，压缩收益不足 ${SAME_FORMAT_MIN_SAVING_PERCENT}%，保留原图。`;
+				}
+				return `没有需要转换格式的图片（可能已优化过、是动图、无法解码或文件名重复）。`;
 			}
 		);
 	}
@@ -611,7 +625,7 @@ export class ImageTasks implements TaskActions {
 			convertHint = '未找到 pngquant，跳过格式转换（请安装 pngquant，或在设置中填写路径）';
 		}
 		const convertTargets = ready
-			? selectConvertibleImages(images, ready.plan).filter(file => !dropPaths.has(file.path))
+			? (await selectPendingImages(this.app, images, ready.plan)).filter(file => !dropPaths.has(file.path))
 			: [];
 
 		const run = async (): Promise<void> => {
@@ -658,14 +672,19 @@ export class ImageTasks implements TaskActions {
 					// 改名使用 Obsidian 原生的 fileManager.renameFile，整个仓库的链接（wikilink /
 					// Markdown / canvas）自动更新，与两条转换命令使用同一套做法。
 					let converted = 0;
+					let convertKept = 0;
 					let convertSkipped = 0;
 					let convertFailed = 0;
 					if (ready) {
 						for (const file of convertTargets) {
 							try {
-								const name = await convertVaultImage(this.app, file, ready.plan);
-								if (name) converted++;
-								else convertSkipped++;
+								const outcome = await optimizeVaultImage(this.app, file, ready.plan);
+								if (outcome) {
+									if (outcome.kept) convertKept++;
+									else converted++;
+								} else {
+									convertSkipped++;
+								}
 							} catch (err) {
 								// 单张出错不拖垮整批：继续执行，最后一起汇报
 								convertFailed++;
@@ -693,18 +712,24 @@ export class ImageTasks implements TaskActions {
 
 					if (parts.length === 0) {
 						ctx.progress.clear();
-						if (convertSkipped > 0) {
-							return `没有需要整理的图片（有 ${convertSkipped} 张图片不是 ${ready?.label ?? ''} 格式，但无法解码或文件名重复，保留原样）。`;
+						if (convertKept > 0) {
+							return `没有需要整理的图片（已检查 ${convertKept} 张图片，压缩收益不足 ${SAME_FORMAT_MIN_SAVING_PERCENT}%，保留原图）。`;
 						}
-						return `没有需要整理的图片（没有内容相同的重复图片，也没有需要转换格式的图片${convertHint ? `；${convertHint}` : ''}）。`;
+						if (convertSkipped > 0) {
+							return `没有需要整理的图片（有 ${convertSkipped} 张图片未处理：动图、无法解码、文件名重复或已优化过）。`;
+						}
+						return `没有需要整理的图片（没有内容相同的重复图片，也没有需要转换或优化的图片${convertHint ? `；${convertHint}` : ''}）。`;
 					}
 
 					if (removed > 0 || converted > 0) ctx.progress.finish('整理完成');
 					else ctx.progress.clear();
 
 					let message = `已整理：${parts.join('；')}。`;
+					if (convertKept > 0) {
+						message += `另有 ${convertKept} 张图片压缩收益不足 ${SAME_FORMAT_MIN_SAVING_PERCENT}%，保留原图。`;
+					}
 					if (convertSkipped > 0) {
-						message += `另有 ${convertSkipped} 张图片未转换（已是 ${ready?.label ?? ''} 格式、动图、无法解码或文件名重复），保留原样。`;
+						message += `另有 ${convertSkipped} 张图片未转换（动图、无法解码、文件名重复或已优化过），保留原样。`;
 					}
 					if (convertFailed > 0) message += ` 有 ${convertFailed} 张图片转换失败，详情见开发者控制台。`;
 					if (convertHint) message += `（${convertHint}）`;
@@ -725,7 +750,7 @@ export class ImageTasks implements TaskActions {
 			planLines.push('没有发现内容相同的重复图片。');
 		}
 		if (convertTargets.length > 0) {
-			planLines.push(`另有 ${convertTargets.length} 张图片不是 ${ready?.label ?? ''} 格式，将一并转换。`);
+			planLines.push(`另有 ${convertTargets.length} 张图片需要转换为 ${ready?.label ?? ''} 格式或优化大小，将一并处理。`);
 		}
 		if (dropFiles.length === 0 && convertTargets.length === 0) {
 			planLines.push('整理仍会执行一次「清理未引用的图片」。');
