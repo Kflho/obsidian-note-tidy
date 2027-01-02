@@ -128,6 +128,23 @@ export function toSizeString(width: string, height: string): string {
 	return h === '' ? w : `${w}x${h}`;
 }
 
+/**
+ * 按设置里的默认图片大小写嵌入链接：`![[名字.webp|100]]`。
+ *
+ * 宽度留空或尺寸填错时不带尺寸；本机导入接口用它生成最终链接
+ * （与「套用默认尺寸」共用同一对宽度 / 高度设置）。
+ */
+export function defaultImageLink(
+	name: string,
+	settings: { imageSizeWidth?: string; imageSizeHeight?: string }
+): string {
+	const width = typeof settings.imageSizeWidth === 'string' ? settings.imageSizeWidth : '';
+	const height = typeof settings.imageSizeHeight === 'string' ? settings.imageSizeHeight : '';
+	if (validateImageSize(width, height) !== null) return `![[${name}]]`;
+	const size = toSizeString(width, height);
+	return size === '' ? `![[${name}]]` : `![[${name}|${size}]]`;
+}
+
 /** 去掉 `#片段` 后判断是否为图片文件 */
 function isImageTarget(target: string): boolean {
 	const withoutFragment = target.split('#')[0] ?? target;

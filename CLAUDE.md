@@ -11,6 +11,7 @@ Note Tidy（`note-tidy`）：Obsidian 桌面插件，负责图片整理与文本
 - 复制图片：把图片文件写入系统剪贴板，可粘贴到文件夹；选区含文字时写图文 HTML，聊天窗口可粘贴「文字 + 图片」；可选 Ctrl+C 接管。
 - 右键菜单：图片、笔记、文件浏览器三个菜单；只插入本插件项，可逐项开关。
 - 状态栏：可选显示当前选区图片数。
+- 本机导入接口：设置里开启后启动只监听 `127.0.0.1` 的本地 HTTP 服务（`/health`、`/import`、`/tidy-images`），端口与 token 写入 data.json 的 `localApi` 字段；批量导入本机图片并按当前设置转码、套默认尺寸、回写笔记链接，默认关闭。
 
 ## 命令
 
@@ -43,7 +44,8 @@ npm test
 
 | 路径 | 放什么 |
 | --- | --- |
-| `src/` | 插件源码与 npm 工程：`text/`、`image/`、`ui/`、`settings/`、`scripts/` |
+| `src/` | 插件源码与 npm 工程：`api/`、`text/`、`image/`、`ui/`、`settings/`、`scripts/` |
+| `src/api/` | 本机导入接口：HTTP 服务、请求校验、data.json 的 `localApi` 信息 |
 | `src/scripts/` | 构建、部署、发版、lint 配置 |
 | `outputs/` | 构建交付包：`main.js` + `manifest.json` + `styles.css`；`README` 说明来由 |
 | `docs/reference_docs/` | 调研、设计记录、`rule-registry.ts` 与生成的规则登记表 |
@@ -53,9 +55,10 @@ npm test
 
 ## 架构
 
-- `main.ts`：生命周期与装配；`commands.ts`：命令注册；`tasks.ts`：命令、菜单、弹窗共用的任务编排；`batch.ts`：互斥锁、通知屏蔽、进度与结果汇报。
+- `main.ts`：生命周期与装配（含本机导入接口的启停与 data.json 的 `localApi` 读写）；`commands.ts`：命令注册；`tasks.ts`：命令、菜单、弹窗共用的任务编排；`batch.ts`：互斥锁、通知屏蔽、进度与结果汇报。
 - `text/`：纯函数排版。`pipeline.ts` 固定顺序：行首缩进 → 标记 → 聊天记录 → Bangumi → 列表编号 → 标题级别 → 智能公式 → 公式 → 空格 → 标签 → 板块排序；迭代到不动点，最多 5 轮。
 - `image/`：链接解析、命名、外部图片导入、格式转换、未引用清理、乱码改名、尺寸、整理、去重、复制与剪贴板。
+- `api/`：本机导入接口（`local-api-server.ts` HTTP 与串行队列、`local-api.ts` 类型与校验），批量导入复用 `image/transfer.ts` 的 `importLocalPaths` → `importImageBytes`，回写笔记用 `image/local-import.ts` 的替换纯函数。
 - `ui/`：图片/笔记/文件菜单注入与管理、复制快捷键、粘贴监听、弹窗、状态栏。
 - `settings/`：`model.ts` 字段与默认值；`fields/` 字段表；`tab.ts` 由字段表生成设置面板（1.13+ 声明式 / 1.13 以下手写 DOM）。
 
@@ -68,7 +71,7 @@ npm test
 5. **单一数据源**：设置面板字段在 `settings/fields/`；规则出处与测试映射在 `docs/reference_docs/rule-registry.ts`；受管图片格式在 `image/constants.ts`。
 6. **稳定接口**：命令 ID、导出符号、设置字段名不改；改名要同步规则登记表、测试与迁移。
 7. **`src/text/` 不 import `obsidian`**：纯函数可在测试仓脱离 Obsidian 执行。
-8. **加载阶段只做同步装配**：`onload` 只接各部件、注册命令与菜单；设置先在内存里用默认值，后台读回（`saveSettings` 等读回再写盘）；剪贴板预热排到工作区就绪之后。Obsidian 按插件计加载时间，超过 3 秒就在启动画面提示「插件加载时间过长」并给出禁用按钮。
+8. **加载阶段只做同步装配**：`onload` 只接各部件、注册命令与菜单；设置先在内存里用默认值，后台读回（`saveSettings` 等读回再写盘）；剪贴板预热排到工作区就绪之后；本机导入接口只在设置开启时于设置读回后异步启动，不阻塞加载。Obsidian 按插件计加载时间，超过 3 秒就在启动画面提示「插件加载时间过长」并给出禁用按钮。
 
 ## 复制图片
 

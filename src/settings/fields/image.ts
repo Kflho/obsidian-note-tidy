@@ -184,5 +184,16 @@ export const IMAGE_SECTION: FieldSection = {
 				},
 			],
 		},
+		{
+			heading: '本机导入接口',
+			fields: [
+				{
+					key: 'localApiEnabled',
+					name: '启用本机导入接口',
+					desc: '只监听 127.0.0.1；开启后把端口与 token 写入 data.json 的 localApi 字段。',
+					control: { type: 'toggle' },
+				},
+			],
+		},
 	],
 };

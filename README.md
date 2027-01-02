@@ -367,6 +367,24 @@ Where to find it (the menu item always carries **（Note Tidy）** — Obsidian'
 - **Command palette** → **复制图片到剪贴板（可在文件夹中粘贴为文件）** (assign a hotkey if you like);
 - **Just press <kbd>Ctrl</kbd>+<kbd>C</kbd>** with the images selected (or the cursor on one) — off by default, switch it on under **Settings → Note Tidy → 复制 → 接管 Ctrl+C**. Same rules as above: only inside the note body, and words in the selection are copied along with the pictures.
 
+### 12. Local import API
+
+Switch on **Settings → Note Tidy → 图片 → 本机导入接口 → 启用本机导入接口** to start a local HTTP server that listens on `127.0.0.1` only (off by default; it prefers port 17321 and falls back to a free port when that one is taken). The port and token are written to the `localApi` field of the plugin's `data.json`:
+
+```json
+"localApi": { "enabled": true, "port": 17321, "token": "…" }
+```
+
+| Endpoint | Token | Purpose |
+|----------|-------|---------|
+| `GET /health` | not required | `{ "ok": true, "ready": true, "targetFormat": "webp", "port": 17321 }` |
+| `POST /import` | required | Import local image files in one batch and optionally rewrite links in a note |
+| `POST /tidy-images` | required | Same as the **整理图片** command (no confirmation; 409 while another task is running) |
+
+Send the token as `Authorization: Bearer <token>` or `X-Note-Tidy-Token: <token>`.
+
+`POST /import` takes `{ "paths": ["D:/pics/a.png", ...], "note": "卡池资源/集卡池.md" }` (`paths` are absolute local paths; `note` is the vault-relative note used for the attachment folder and link rewrites — when omitted the active note is used). Every image goes through the same import pipeline as pasted images (naming preset, target format and quality, optimization marker, vault-wide unique names) and comes back as `{ "source", "attachment", "link", "action" }`, where `link` looks like `![[pasted_image_20270102183000.webp|100]]` (the default width / height from the image size settings; no size when width is empty). A failed file has `action: "failed"` with an `error` while the rest of the batch continues. With `note`, the source paths (as written, forward slashes, `file:///…`, `file://…`) and old attachment links (`![[old.png]]` and Markdown image links) in the note are replaced with the final `link`. The request body is capped at 2 MB with at most 2000 paths per call; requests run one at a time in arrival order.
+
 ### Managing the context menus
 
 Because items are inserted into the existing menus (rather than taking them over), the plugin can also **show you what is in each menu and switch entries on and off**. Three menus are covered:

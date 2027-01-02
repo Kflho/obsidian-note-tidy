@@ -325,6 +325,19 @@ export const RULE_SECTIONS: RuleSection[] = [
 				note: '粘贴的内容多半是聊天截图，尺寸该与笔记里其它图一致 —— 2026-09 用户要的"开启后粘贴的图片自动变成预设大小"。范围与文本修复**完全同一套**（`[粘贴起点, 光标处)`，见 `cross.auto-fix-paste`），只改粘贴范围、不写盘、撤销一次回退；三种粘贴都算：Obsidian 自己存下的截图、Image Converter 转完插进来的图、粘贴文本里带的图片链接（`![[图.png]]` 与 `![](图.png)` 都支持，后者尺寸写在 alt 槽位）。**与文本修复共用一次写回**：粘贴范围像聊天记录时由 `ImageTasks.fixPastedRange` 内部同时套用默认尺寸（`typesetEditorRange` 的 `sizeOptions` 参数），不像时由 `ImageTasks.sizePastedRange` 单独处理 —— 两处都在 `text/pipeline` 之后再改链接，尺寸只改别名，与排版互不干扰；「排版选中内容」**不改图片尺寸**（手动改尺寸有专门的命令与菜单项，见 `image.size`）。与文本修复相比有两处不同：① **其他插件接管这次粘贴时也照样处理**（Image Converter 处理图片文件时会 `preventDefault`，但图片是它存进仓库、链接是它插进正文的 —— 这些图片同样需要套用默认尺寸；文本修复不参与）；② **粘贴后要持续观察一段时间**：一次粘贴可能分几次写入编辑器（粘贴多张图时逐张存盘 / 转码，每存好一张才插一条链接），所以用 `PasteSizeWatcher` 等待 5 秒（每次变化重新计时）+ 总时长上限 20 秒，每变一次就再检查一次 —— 幂等（已有尺寸的不再动）所以重复执行没有副作用，`sizePastedRange` 还会先检查粘贴范围里有没有 `![`，再决定是否扫描正则。有三种情况不改动，都收在 `pastedImageSizeOptions` 里：开关关着、**宽度留空**（那一档在 `image.size` 里是"移除已有尺寸"，粘贴时自动删尺寸不是这个功能该干的事）、尺寸填错（与「快速设置图片大小」共用 `validateImageSize`）',
 			},
 			{
+				id: 'image.local-api',
+				name: '本机导入接口：127.0.0.1 上的批量导入与整理入口（默认关闭，token 认证）',
+				spec: null,
+				status: 'done',
+				switchKeys: ['localApiEnabled'],
+				impl: {
+					file: 'src/api/local-api-server.ts',
+					symbols: ['LocalApiServer', 'LOCAL_API_HOST', 'DEFAULT_LOCAL_API_PORT'],
+				},
+				tests: ['test/local-api.test.ts', 'test/settings.test.ts'],
+				note: '默认关闭（设置「图片 → 本机导入接口」的 `localApiEnabled`）。开启后启动只监听 `127.0.0.1` 的本地 HTTP 服务（优先端口 17321，被占用时改用系统分配的端口），把 `{ enabled, port, token }` 写进 `data.json` 的 `localApi` 字段；关闭时写 `enabled: false` 并保留上次的端口与 token（字段由 `main.ts` 的 `loadSettings` / `saveSettings` 读写，不是设置面板字段）。路由：`GET /health` 无需 token，返回 `{ ok, ready, targetFormat, port }`（`targetFormat` 由 `resolveConvertPlan` 规范化成小写）；`POST /import` 需要 token（`Authorization: Bearer <token>` 或 `X-Note-Tidy-Token`），请求 `{ paths: 本机绝对路径数组, note?: 仓库内笔记路径 }`，逐张 `fs.readFile` 后走 `image/transfer.ts` 的 `importLocalPaths` → `importImageBytes`——与粘贴图片同一条命名 / 转格式 / 优化标记 / 全库重名检查管线，目标格式与质量按当前设置，返回 `results: [{ source, attachment, link, action }]`（单张失败 `action: "failed"` 带 `error`，其余照常导入）；带 `note` 时把笔记里的源路径几种写法（原样、正斜杠、`file://` 前缀）与旧附件链接（`![[旧名]]`、`![[旧名|…]]`、`![…](…/旧名)`；同一批里旧名出现多次时不换旧链接，避免同名误伤）替换成最终 `![[新名|默认尺寸]]`（尺寸取 `imageSizeWidth` / `imageSizeHeight`，宽度留空或非法时不带尺寸，见 `defaultImageLink`），返回 `note: { path, updated, replaced }`；`POST /tidy-images` 等价于「整理图片」命令（不弹确认框，批量任务被占用时返回 409）。HTTP 服务按到达顺序串行执行导入 / 整理；不返回 CORS 头（浏览器页面不能跨域调用，本机脚本直接请求不受影响）；请求体上限 2 MB、一次最多 2000 个路径。实现拆在四块：`api/local-api.ts` 类型与校验（`isAuthorized`、`parseLocalImportRequest`、`normalizeLocalApiInfo`）、`api/local-api-server.ts` HTTP 与队列、`image/local-import.ts` 笔记替换纯函数、`image/transfer.ts` 的 `importLocalPaths` 批量读取与 `importImageBytes` 复用',
+			},
+			{
 				id: 'image.external-path',
 				name: '弹性路径解析：URL 编码、Markdown 转义、大小写不一致都能找到文件',
 				spec: null,

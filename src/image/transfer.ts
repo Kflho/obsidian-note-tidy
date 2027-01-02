@@ -171,6 +171,69 @@ export function htmlImagesToMarkdown(content: string): string {
 	});
 }
 
+/** 本机磁盘文件批量导入的一条结果：成功时 `imported` 为新写入仓库的文件，失败时为 null 与 error。 */
+export interface LocalImportOutcome {
+	source: string;
+	imported: TFile | null;
+	error?: string;
+}
+
+/**
+ * 把本机磁盘上的图片文件批量导入附件夹：与外部路径导入、粘贴图片走同一条管线
+ * （`importImageBytes`：命名预设、目标格式转码与优化标记、全库重名检查）。
+ *
+ * 单张失败只记错误并继续，其余图片照常导入；调用方按返回顺序对应请求里的路径。
+ *
+ * @param folder 目标附件夹（由调用方按请求里的笔记定位，见 `getTargetAttachmentFolder`）
+ * @param sources 源文件绝对路径列表（按调用方顺序逐张读取）
+ */
+export async function importLocalPaths(
+	app: App,
+	settings: TransferSettings,
+	folder: string,
+	sources: string[]
+): Promise<LocalImportOutcome[]> {
+	const plan = settings.convertImportedImages === false
+		? null
+		: convertPlanFrom(
+			settings.vaultConvertFormat,
+			settings.convertQuality,
+			settings.pngquantPath,
+			settings.pngquantQuality
+		);
+	const reservedPaths = new Map<string, string>();
+	const reservedBasenames = buildVaultBasenameMap(app);
+	const outcomes: LocalImportOutcome[] = [];
+
+	for (const source of sources) {
+		try {
+			const fileBuffer = await fs.readFile(source);
+			const arrayBuffer = fileBuffer.buffer.slice(
+				fileBuffer.byteOffset,
+				fileBuffer.byteOffset + fileBuffer.byteLength
+			);
+			const imported = await importImageBytes(
+				app,
+				settings,
+				folder,
+				{ name: path.basename(source), bytes: arrayBuffer },
+				plan,
+				reservedPaths,
+				reservedBasenames
+			);
+			outcomes.push({ source, imported });
+		} catch (err) {
+			outcomes.push({
+				source,
+				imported: null,
+				error: err instanceof Error ? err.message : String(err),
+			});
+		}
+	}
+
+	return outcomes;
+}
+
 /**
  * 处理**一段文本**里需要导入的图片：外部绝对路径与 base64 data URI，都写入仓库、换成内部双链。
  *

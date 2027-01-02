@@ -14,8 +14,17 @@ import type { ConvertPlan } from './image/convert';
 import { probePngquant } from './image/pngquant';
 import { organizeNoteImages } from './image/organize';
 import { countImages, fixImageLinkFormats, renameGarbledImages, renameImagesToPreset } from './image/rename';
-import { applyImageSize, pastedImageSizeOptions, validateImageSize } from './image/size';
+import { applyImageSize, defaultImageLink, pastedImageSizeOptions, validateImageSize } from './image/size';
 import type { ImageSizeOptions } from './image/size';
+import { rewriteNoteImageLinks, sourceBaseName } from './image/local-import';
+import type { LocalImportMapping } from './image/local-import';
+import type {
+	LocalImportItemResult,
+	LocalImportRequest,
+	LocalImportResponse,
+	LocalNoteRewriteResult,
+	LocalTidyResponse,
+} from './api/local-api';
 import {
 	chooseKeeper,
 	collectImageTargets,
@@ -31,6 +40,7 @@ import {
 	discardImportedFiles,
 	htmlImagesToMarkdown,
 	importImageBytes,
+	importLocalPaths,
 	transferExternalImages,
 	transferImagesInText,
 	transferRemoteImagesInText,
@@ -764,6 +774,109 @@ export class ImageTasks implements TaskActions {
 			warning: '合并的是内容相同的重复图片（移入回收站），链接会改写到保留的图片。',
 			confirmLabel: '确认整理',
 		}).open();
+	}
+
+	// ------------------------------------------------------------------ 本机导入接口
+
+	/**
+	 * 本机 HTTP 接口的批量导入：读取本机图片文件，按当前设置导入附件夹（命名、转码、优化标记、
+	 * 全库重名检查与粘贴图片走同一条 `importImageBytes` 管线），可选把指定笔记里的源路径 /
+	 * 旧附件链接替换成最终的 `![[新名字|默认尺寸]]`。
+	 *
+	 * 单张读取或写入失败只记在该项结果里（`action: 'failed'`），其余图片照常处理。
+	 */
+	async importLocalImages(request: LocalImportRequest): Promise<LocalImportResponse> {
+		const settings = this.getSettings();
+		const noteFile = this.findImportNote(request.note);
+		if (!noteFile) {
+			return {
+				ok: false,
+				error: '找不到指定笔记；请提供仓库内的 note 路径，或先打开一篇笔记。',
+				results: [],
+			};
+		}
+		const folder = await getTargetAttachmentFolder(this.app, settings, noteFile);
+		const outcomes = await importLocalPaths(this.app, settings, folder, request.paths);
+		const results: LocalImportItemResult[] = [];
+		const mappings: LocalImportMapping[] = [];
+
+		for (const outcome of outcomes) {
+			if (!outcome.imported) {
+				results.push({
+					source: outcome.source,
+					attachment: null,
+					link: null,
+					action: 'failed',
+					...(outcome.error ? { error: outcome.error } : {}),
+				});
+				continue;
+			}
+			const link = defaultImageLink(outcome.imported.name, settings);
+			results.push({
+				source: outcome.source,
+				attachment: outcome.imported.name,
+				link,
+				action: 'imported',
+			});
+			mappings.push({
+				source: outcome.source,
+				oldName: sourceBaseName(outcome.source),
+				attachment: outcome.imported.name,
+				link,
+			});
+		}
+
+		const response: LocalImportResponse = { ok: true, results };
+		if (request.note && request.note.trim() !== '') {
+			response.note = await this.rewriteImportNote(noteFile, mappings);
+		}
+		return response;
+	}
+
+	/** 本机接口的「整理图片」：等价于整理图片命令，不弹确认框；批量任务已被占用时返回失败。 */
+	async localTidyImages(): Promise<LocalTidyResponse> {
+		if (this.runner.isBusy) return { ok: false, error: '已有任务在执行，请稍后再试。' };
+		await this.tidyImages(false);
+		return { ok: true };
+	}
+
+	/** 请求对应的仓库内笔记：按路径找（省略 `.md` 时补上）；没带 note 时用当前打开的笔记 */
+	private findImportNote(notePath?: string): TFile | null {
+		if (typeof notePath === 'string' && notePath.trim() !== '') {
+			const clean = notePath.trim().replace(/^\/+/, '');
+			const direct = this.app.vault.getAbstractFileByPath(clean);
+			if (direct instanceof TFile) return direct;
+			if (!clean.toLowerCase().endsWith('.md')) {
+				const withExt = this.app.vault.getAbstractFileByPath(`${clean}.md`);
+				if (withExt instanceof TFile) return withExt;
+			}
+			return null;
+		}
+		const active = this.app.workspace?.getActiveFile?.() ?? null;
+		return active instanceof TFile ? active : null;
+	}
+
+	/** 把这次导入的源路径与旧链接替换进指定笔记；写入失败只在结果里记录原因 */
+	private async rewriteImportNote(
+		noteFile: TFile,
+		mappings: LocalImportMapping[]
+	): Promise<LocalNoteRewriteResult> {
+		let replaced = 0;
+		try {
+			await this.app.vault.process(noteFile, (content) => {
+				const rewritten = rewriteNoteImageLinks(content, mappings);
+				replaced = rewritten.replaced;
+				return rewritten.content;
+			});
+			return { path: noteFile.path, updated: replaced > 0, replaced };
+		} catch (err) {
+			return {
+				path: noteFile.path,
+				updated: false,
+				replaced: 0,
+				error: err instanceof Error ? err.message : String(err),
+			};
+		}
 	}
 
 	/**

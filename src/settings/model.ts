@@ -206,6 +206,14 @@ export interface ImageTransferSettings {
 	// ---- 复制 ----
 	/** 接管 Ctrl+C：光标处 / 选中内容里有图片时复制图片文件，而不是链接文字 */
 	takeOverCopyShortcut: boolean;
+	// ---- 本机导入接口 ----
+	/**
+	 * 启用本机导入接口：只监听 `127.0.0.1`，默认关闭。
+	 *
+	 * 开启后启动本地 HTTP 服务（`/health`、`/import`、`/tidy-images`），端口与 token
+	 * 写入 data.json 的 `localApi` 字段（不是设置项，见 `api/local-api.ts`）。
+	 */
+	localApiEnabled: boolean;
 }
 
 export const DEFAULT_SETTINGS: ImageTransferSettings = {
@@ -320,6 +328,8 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	menuAddedCommands: '',
 	// 接管 Ctrl+C 会改掉一个用惯了的快捷键，默认不开
 	takeOverCopyShortcut: false,
+	// 本机导入接口会监听端口并对本机脚本开放导入能力，默认关闭
+	localApiEnabled: false,
 }
 
 /**
