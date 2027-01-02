@@ -143,6 +143,34 @@ export async function importImageBytes(
 	return imported;
 }
 
+/** HTML 的 `<img>` 开始标签（属性值里不含 `>`） */
+const HTML_IMG_TAG_RE = /<img\b[^>]*?\/?>/gi;
+
+/** 读标签里某个属性的值：支持双引号、单引号与不带引号三种写法 */
+function htmlAttributeValue(tag: string, name: string): string | null {
+	const re = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i');
+	const match = re.exec(tag);
+	if (!match) return null;
+	return match[1] ?? match[2] ?? match[3] ?? null;
+}
+
+/**
+ * 把剪贴板纯文本里的 HTML `<img src="…">` 标签改成 Markdown 图片链接。
+ *
+ * QQ 复制聊天记录时，图片在纯文本里是 `<img src="file://D:\…jpg" />`（`file://` 后直接跟
+ * 盘符路径，路径里可能有空格）；「粘贴为聊天记录」只读纯文本，不转换成 Markdown 链接就会把
+ * 标签原样写进正文。转成 `![](…)` 后由 `transferImagesInText` 走与 Ctrl+V 相同的导入流程。
+ * 没有 `src` 的标签原样保留；`alt` 有值时写进方括号槽位。
+ */
+export function htmlImagesToMarkdown(content: string): string {
+	return content.replace(HTML_IMG_TAG_RE, (tag) => {
+		const src = htmlAttributeValue(tag, 'src');
+		if (!src) return tag;
+		const alt = htmlAttributeValue(tag, 'alt') ?? '';
+		return `![${alt}](${src})`;
+	});
+}
+
 /**
  * 处理**一段文本**里需要导入的图片：外部绝对路径与 base64 data URI，都写入仓库、换成内部双链。
  *

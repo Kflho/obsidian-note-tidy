@@ -113,10 +113,10 @@ export const RULE_SECTIONS: RuleSection[] = [
 				switchKeys: ['attachmentLocation', 'customAttachmentFolder'],
 				impl: {
 					file: 'src/image/transfer.ts',
-					symbols: ['transferExternalImages', 'transferImagesInText', 'decodeDataImage', 'discardImportedFiles'],
+					symbols: ['transferExternalImages', 'transferImagesInText', 'htmlImagesToMarkdown', 'decodeDataImage', 'discardImportedFiles'],
 				},
-				tests: ['test/image-transfer.test.ts'],
-				note: '依赖 Obsidian 的 vault / fileManager API；附件夹定位另有 image.attachment-folder 一条。导入是"先复制文件、再写回链接"两步，中间隔着异步（导入外部图片 / 转码 / 排版）——**写回失败时要把刚导入的文件回滚掉**（`discardImportedFiles`）：链接没有写上、文件留在仓库里就不再被任何笔记引用（2026-09 用户库里的 40 张是这样留下的，见 `cross.range-indent`）。一次导入里每张图各自命名：会转格式的先问一句目标扩展名（`handOffExtension`），名字就按那个格式要空位；转码没成再换回原扩展名 —— 见 `image.unique-name` 与 `image.hand-off-converter`。**第二类输入是 base64 data URI**（`![说明](data:image/webp;base64,…)`）。在编辑器里复制图文再粘回 Obsidian 时，剪贴板里没有图片文件，Obsidian 的 HTML 转换只把 png / jpeg 的 data URI 存成附件，webp 等格式原样写进正文，链接目标就是几十 KB 的 base64（2026-12 用户报告为"图片被命名成超长文字"）。本函数按 MIME 解码、按同一套命名与转格式规则存盘，再把链接替换为 `![[新名字]]`；解码上限是 `MAX_DATA_IMAGE_BYTES`（32 MB），格式不在受管清单内的保持原样',
+				tests: ['test/image-transfer.test.ts', 'test/paste-fix.test.ts'],
+				note: '依赖 Obsidian 的 vault / fileManager API；附件夹定位另有 image.attachment-folder 一条。导入是"先复制文件、再写回链接"两步，中间隔着异步（导入外部图片 / 转码 / 排版）——**写回失败时要把刚导入的文件回滚掉**（`discardImportedFiles`）：链接没有写上、文件留在仓库里就不再被任何笔记引用（2026-09 用户库里的 40 张是这样留下的，见 `cross.range-indent`）。一次导入里每张图各自命名：会转格式的先问一句目标扩展名（`handOffExtension`），名字就按那个格式要空位；转码没成再换回原扩展名 —— 见 `image.unique-name` 与 `image.hand-off-converter`。**第二类输入是 base64 data URI**（`![说明](data:image/webp;base64,…)`）。在编辑器里复制图文再粘回 Obsidian 时，剪贴板里没有图片文件，Obsidian 的 HTML 转换只把 png / jpeg 的 data URI 存成附件，webp 等格式原样写进正文，链接目标就是几十 KB 的 base64（2026-12 用户报告为"图片被命名成超长文字"）。本函数按 MIME 解码、按同一套命名与转格式规则存盘，再把链接替换为 `![[新名字]]`；解码上限是 `MAX_DATA_IMAGE_BYTES`（32 MB），格式不在受管清单内的保持原样。**第三类输入是剪贴板纯文本里的 HTML `<img>` 标签**：QQ 复制聊天记录时图片写成 `<img src="file://D:\\…jpg" />`（`file://` 后直接跟盘符路径，路径可能带空格），`htmlImagesToMarkdown` 把它转成 `![](…)` 后交给 `transferImagesInText`；`ImageTasks.pasteAsChatLog`（右键「粘贴为聊天记录」）按「导入外部图片」开关执行这一步，再排版并套用默认尺寸，写入失败同样用 `discardImportedFiles` 回滚；开关关着时保留原标签。2027-01 用户报告：直接粘贴会转换图片，右键「粘贴为聊天记录」却直接显示文件链接',
 			},
 			{
 				id: 'image.convert',

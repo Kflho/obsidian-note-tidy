@@ -29,6 +29,7 @@ import type { ImageLinkResolver, ReferenceDocument } from './image/unused';
 import type { ImageEntry } from './image/dedupe';
 import {
 	discardImportedFiles,
+	htmlImagesToMarkdown,
 	importImageBytes,
 	transferExternalImages,
 	transferImagesInText,
@@ -1400,11 +1401,16 @@ export class ImageTasks implements TaskActions {
 	 * 不带用户名 / 日期 / 时间、消息之间不留空行、图片保持原顺序），这一项要的是带头部的完整格式。
 	 * 排版选项两边共用同一批设置，只是头部开不开不同（见 `plainContentOptions`）。
 	 *
+	 * 图片与 Ctrl+V 走同一套导入（`autoTransferImagesOnPaste` 开关）：QQ 复制聊天记录时图片在
+	 * 纯文本里是 `<img src="file://…">` 标签（`htmlImagesToMarkdown` 转成 Markdown 图片链接），
+	 * 由 `transferImagesInText` 导入仓库、换成内部链接；套用默认尺寸（`autoSetImageSizeOnPaste`）
+	 * 同样生效。写入编辑器失败时删掉刚导入的文件（`discardImportedFiles`）。
+	 *
 	 * 剪贴板里不像聊天记录（没有时间戳头部）时按原样粘贴 —— 不猜、也不改写用户粘的内容。
 	 */
 	async pasteAsChatLog(file: TFile, editor: Editor): Promise<void> {
-		const text = await readClipboardText();
-		if (!text.trim()) {
+		const rawText = await readClipboardText();
+		if (!rawText.trim()) {
 			new Notice('剪贴板里没有可粘贴的文字。');
 			return;
 		}
@@ -1416,7 +1422,32 @@ export class ImageTasks implements TaskActions {
 				failureMessage: '粘贴失败，请打开开发者控制台查看错误信息。',
 			},
 			async (ctx) => {
-				editor.replaceSelection(formatChatLog(text, this.getChatLogOptions()));
+				const settings = this.getSettings();
+				let text = rawText;
+				let created: TFile[] = [];
+				// 「导入外部图片」关着时保留原标签，不转换也不导入
+				if (settings.autoTransferImagesOnPaste !== false) {
+					const transferred = await transferImagesInText(
+						this.app,
+						settings,
+						file,
+						htmlImagesToMarkdown(rawText)
+					);
+					text = transferred.content;
+					created = transferred.created;
+				}
+
+				// 完整头部格式：不套用 plainContentOptions（那是 Ctrl+V 专用的纯内容选项）
+				let formatted = formatChatLog(text, this.getChatLogOptions());
+				const sizeOptions = pastedImageSizeOptions(settings);
+				if (sizeOptions) formatted = applyImageSize(formatted, sizeOptions).content;
+
+				try {
+					editor.replaceSelection(formatted);
+				} catch (err) {
+					await discardImportedFiles(this.app, created);
+					throw err;
+				}
 				ctx.progress.finish('已粘贴');
 				return '已按聊天记录格式粘贴。';
 			}
