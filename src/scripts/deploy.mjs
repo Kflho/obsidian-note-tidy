@@ -8,11 +8,14 @@
  * 本脚本放在 `src/scripts/` 下，项目根取上两级：`manifest.json`、`outputs/`、
  * `deploy.local.json` 都相对项目根定位。
  *
- * 目标目录的取法，先到先用：
- *   1. 环境变量 `OBSIDIAN_PLUGIN_DIR`
- *   2. 仓库根的 `deploy.local.json`：`{ "pluginDir": "<vault>/.obsidian/plugins/<id>" }`
+ * 目标目录的取法：
+ *   1. 环境变量 `OBSIDIAN_PLUGIN_DIR`（只同步这一个目录，覆盖本机配置）
+ *   2. 仓库根的 `deploy.local.json`：
+ *      `{ "pluginDirs": ["<vault>/.obsidian/plugins/<id>", "…"] }`
+ *      也接受单个目录的旧写法 `{ "pluginDir": "<vault>/.obsidian/plugins/<id>" }`；
+ *      两个字段同时存在时都同步。多个库各配一条，构建一次全部同步。
  *      （该文件在 `.gitignore` 里，模板见 `deploy.local.example.json`）
- * 两样都没配、或目录不存在（例如在 CI 上构建）时跳过并打印一行提示，不让构建失败。
+ * 没配、或目录不存在（例如在 CI 上构建）时跳过并打印一行提示，构建照常成功。
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -32,28 +35,46 @@ const ARTIFACTS = [
 	{ name: "styles.css", from: "src/styles.css" },
 ];
 
-/** 读本机配置里的插件目录；没配、读不出来或不是字符串时返回空串。 */
-function readLocalPluginDir() {
+/** 从本机配置对象里收集插件目录：`pluginDirs` 数组与单个目录的旧写法 `pluginDir` 都接受，去空去重。 */
+export function collectPluginDirs(config) {
+	const dirs = [];
+	if (!config || typeof config !== "object") return dirs;
+	if (typeof config.pluginDir === "string") dirs.push(config.pluginDir.trim());
+	if (Array.isArray(config.pluginDirs)) {
+		for (const dir of config.pluginDirs) {
+			if (typeof dir === "string") dirs.push(dir.trim());
+		}
+	}
+	return [...new Set(dirs.filter(dir => dir !== ""))];
+}
+
+/** 读本机配置里的插件目录列表；没配或读不出来时返回空数组。 */
+function readLocalPluginDirs() {
 	try {
-		const config = JSON.parse(fs.readFileSync(LOCAL_CONFIG, "utf8"));
-		return typeof config.pluginDir === "string" ? config.pluginDir.trim() : "";
+		return collectPluginDirs(JSON.parse(fs.readFileSync(LOCAL_CONFIG, "utf8")));
 	} catch {
-		return "";
+		return [];
 	}
 }
 
-/** 目标插件目录：环境变量优先，其次本机的 deploy.local.json。 */
+/** 目标插件目录列表：环境变量优先（只同步这一个目录），其次本机的 deploy.local.json（可多个）。 */
+export function resolvePluginDirs() {
+	const env = process.env.OBSIDIAN_PLUGIN_DIR;
+	if (typeof env === "string" && env.trim() !== "") return [env.trim()];
+	return readLocalPluginDirs();
+}
+
+/** 目标插件目录（单个，兼容旧调用方）：取第一个；没有时返回空串。 */
 export function resolvePluginDir() {
-	return process.env.OBSIDIAN_PLUGIN_DIR || readLocalPluginDir();
+	return resolvePluginDirs()[0] ?? "";
 }
 
 /**
- * 复制产物到插件目录，返回复制过去的文件名。没配目录或目录不存在时返回空数组。
- * 单个文件缺失或复制失败只警告，不抛出：构建已经成功，不该因同步失败报错。
+ * 复制产物到各插件目录，返回复制过去的文件名。没配目录或目录不存在时返回空数组。
+ * 单个文件缺失或复制失败只警告，不抛出：构建已经成功，同步失败不应让构建报错。
  */
-export function deployArtifacts({ quiet = false } = {}) {
-	const target = resolvePluginDir();
-	if (!target) {
+export function deployArtifacts({ quiet = false, targets = resolvePluginDirs() } = {}) {
+	if (targets.length === 0) {
 		if (!quiet) {
 			console.log(
 				"[deploy] 跳过：没配插件目录。设环境变量 OBSIDIAN_PLUGIN_DIR，或在仓库根建 deploy.local.json（模板见 deploy.local.example.json）",
@@ -61,28 +82,31 @@ export function deployArtifacts({ quiet = false } = {}) {
 		}
 		return [];
 	}
-	if (!fs.existsSync(target)) {
-		if (!quiet) console.log(`[deploy] 跳过：插件目录不存在 ${target}`);
-		return [];
-	}
 
 	const copied = [];
-	for (const artifact of ARTIFACTS) {
-		const from = path.join(projectRoot, artifact.from);
-		if (!fs.existsSync(from)) {
-			console.warn(`[deploy] 缺少 ${artifact.name}，跳过`);
+	for (const target of targets) {
+		if (!fs.existsSync(target)) {
+			if (!quiet) console.log(`[deploy] 跳过：插件目录不存在 ${target}`);
 			continue;
 		}
-		try {
-			fs.copyFileSync(from, path.join(target, artifact.name));
-			copied.push(artifact.name);
-		} catch (error) {
-			console.warn(`[deploy] 复制 ${artifact.name} 失败：${error.message}`);
+		const targetCopied = [];
+		for (const artifact of ARTIFACTS) {
+			const from = path.join(projectRoot, artifact.from);
+			if (!fs.existsSync(from)) {
+				console.warn(`[deploy] 缺少 ${artifact.name}，跳过`);
+				continue;
+			}
+			try {
+				fs.copyFileSync(from, path.join(target, artifact.name));
+				targetCopied.push(artifact.name);
+			} catch (error) {
+				console.warn(`[deploy] 复制 ${artifact.name} 失败：${error.message}`);
+			}
 		}
-	}
-
-	if (!quiet && copied.length > 0) {
-		console.log(`[deploy] 已同步到插件目录：${copied.join(", ")} → ${target}`);
+		if (!quiet && targetCopied.length > 0) {
+			console.log(`[deploy] 已同步到插件目录：${targetCopied.join(", ")} → ${target}`);
+		}
+		copied.push(...targetCopied);
 	}
 	return copied;
 }

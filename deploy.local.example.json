@@ -1,3 +1,5 @@
 {
-  "pluginDir": "D:/data/online/software/common/obsidian/.obsidian/plugins/<插件 id>"
+  "pluginDirs": [
+    "D:/data/online/software/common/obsidian/.obsidian/plugins/<插件 id>"
+  ]
 }

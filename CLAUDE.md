@@ -36,7 +36,7 @@ npm test
 - 测试仓库：`kf-development-project/obsidian-note-tidy-test`。
 - 插件目录：`<vault>/.obsidian/plugins/note-tidy/`，只放运行文件：`main.js`、`manifest.json`、`styles.css`、Obsidian 自己写的 `data.json`。
 - 构建：`src/scripts/esbuild.config.mjs` 把 `src/main.ts` 打成 `outputs/main.js`；`build` 再复制根 `manifest.json` 与 `src/styles.css`。
-- 部署：`src/scripts/deploy.mjs` 读 `OBSIDIAN_PLUGIN_DIR`，未设置则读根目录 `deploy.local.json`；目录不存在时跳过，不阻断构建。
+- 部署：`src/scripts/deploy.mjs` 读 `OBSIDIAN_PLUGIN_DIR`（只同步这一个目录）；未设置则读根目录 `deploy.local.json` 的 `pluginDirs`（可列多个库的插件目录，一次构建全部同步；旧的 `pluginDir` 单目录写法仍兼容）；目录不存在时跳过，不阻断构建。
 - 桌面端：`isDesktopOnly: true`；文件读写依赖 Node `fs`。
 
 ## 目录
