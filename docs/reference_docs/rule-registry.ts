@@ -1171,6 +1171,19 @@ export const RULE_SECTIONS: RuleSection[] = [
 				note: '只作用于**一段内容**的三条路（粘贴自动修复、`ImageTasks.alignPastedRange`、`cross.typeset-selection`）：排版流水线只看到交给它的文字，不知道这段文字位于笔记的哪一层，于是有两个问题（2026-09 用户报告的）。① **缩进与上下文不一致**：在列表项里按回车（编辑器自动缩进 2 格）后粘贴，第一行位于光标所在列、后面几行却从第 0 列开始；② **接缝多出空行**：聊天记录排版总会给结果补一个收尾换行，写回编辑器与后面的内容一拼就凭空多一个空行。做法：取起点那一行的"续行前缀"（行首空白与 `>` 链，`>` 一律归一成 `> `）当整块的前缀，逐行加（空行不加）。**缩进按光标所在层计算**：光标缩进多少，排完就是多少 —— 不去看上下相邻行（"上下都顶格所以你不许缩进"这种判断 2026-09 加过又撤掉：用户把光标放在哪一列是明确的意思，拿别的行否掉它只会让结果莫名其妙）。**顺序是先去掉后加上**：排版前先用 `dedentBy` 把这一段原本那一层缩进去掉，排完版再用 `applyIndentPrefix` 加前缀 —— 反过来"排完版再去掉"会连流水线自己写出来的缩进一起去掉，最典型的是光标缩进与「消息正文缩进」用同一个字符（都用 tab）时把正文那一格删掉（用户实测：1 层缩进粘贴后还是 1 层、0 层却成了 1 层）。两个"落块"函数的分工：`placeBlockAt` 去掉**各行共有的那一层**（聊天记录排版的结果是齐整的，那层就是正文缩进，于是并入光标那一层），`shiftBlockTo` 去掉**首行那一整截前缀**（空白 + `>` 链；粘粘贴后的这一段首行在光标那一列、其余行顶格，共有缩进是空串，用前者一个字符都不会去掉、首行反而加出两层 —— 见 `cross.auto-fix-paste`）。**2026-11 的 bug 就出在这一截**：只去空白的话，在 `> ` 引用里粘贴时 `>` 会留在首行、外面又加一层 —— 单段变 `> > `，多段只有第一段变 `> > `（续行本来顶格、加一层正好），两级引用翻成 `> > > > `；现在去掉的是"行首到第一个正文之前"的整截（`leadingContinuationPrefix`），单段直接判成不用改、多段每段只留一层。前缀前面已经有正文或列表符号时给不出参照，该范围保持顶格（不猜"该不该另起一行"，免得拆坏用户自己写的行）。选区自带缩进（缩进就在选区里）时按它自己那一层，不再照光标位置重算。接缝由 `keepEdgeNewlines` 还原：这一段原本首尾有几个换行，排完还是几个',
 			},
 			{
+				id: 'cross.debug-log',
+				name: '调试模式：开启后把粘贴与写回的诊断步骤写到系统临时目录的日志文件',
+				spec: null,
+				status: 'done',
+				switchKeys: ['debugLogEnabled'],
+				impl: {
+					file: 'src/debug-log.ts',
+					symbols: ['debugTrace', 'configureDebugLog', 'debugLogPath'],
+				},
+				tests: ['test/debug-log.test.ts'],
+				note: '设置「菜单与交互 → 调试 → 调试日志」（`debugLogEnabled`，默认关闭）。开启后 `debugTrace` 把粘贴与写回链路的关键步骤（`handlePaste`、`pasteFromClipboard.*`、`editorChange`、`pasteImages.*`、`writeRange.*`、`fixPastedRange.*`、`typeset.*`）追加写到系统临时目录的 `note-tidy-debug-<库名>.log`（`debugLogPath`，库名里不能做文件名的字符换成下划线；多个库同时开启也不会混写）；关闭时不产生任何磁盘写入。每次开启后的第一条日志会清空上次会话的旧内容（`sessionActive`）。`main.ts` 在 `onload` 时 `configureDebugLog({ enabled: () => settings.debugLogEnabled === true, logPath })`，开关实时生效、不阻塞加载。排查完粘贴/写回问题后关闭开关即可',
+			},
+			{
 				id: 'cross.batch',
 				name: '批量外壳：互斥锁 + 通知屏蔽 + 状态栏进度，单篇失败不拖垮整批',
 				spec: null,

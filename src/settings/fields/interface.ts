@@ -3,14 +3,14 @@ import type { FieldSection } from './types';
 /**
  * 「菜单与交互」一页：与笔记内容无关、只与「入口在界面的哪个位置」有关的设置。
  *
- * 分两组：**入口**（右键菜单中显示本插件的哪些项、隐藏其他插件的哪些项）
- * 与**快捷键 / 状态栏**（Ctrl+C 接管、选中内容的图片数量）。
+ * 分三组：**入口**（右键菜单中显示本插件的哪些项、隐藏其他插件的哪些项）、
+ * **快捷键 / 状态栏**（Ctrl+C 接管、选中内容的图片数量）与**调试**（调试日志开关）。
  */
 
 export const INTERFACE_SECTION: FieldSection = {
 	type: 'page',
 	heading: '菜单与交互',
-	desc: '右键菜单、复制快捷键与状态栏。',
+	desc: '右键菜单、复制快捷键、状态栏与调试。',
 	groups: [
 		{
 			heading: '右键菜单项',
@@ -90,6 +90,17 @@ export const INTERFACE_SECTION: FieldSection = {
 					key: 'showSelectionImageCount',
 					name: '状态栏显示选中图片数量',
 					desc: '选中内容变化时更新，没有图片时留空。默认关闭。',
+					control: { type: 'toggle' },
+				},
+			],
+		},
+		{
+			heading: '调试',
+			fields: [
+				{
+					key: 'debugLogEnabled',
+					name: '调试日志',
+					desc: '把粘贴与写回的步骤写到系统临时目录的日志文件。默认关闭。',
 					control: { type: 'toggle' },
 				},
 			],

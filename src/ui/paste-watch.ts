@@ -4,6 +4,7 @@ import type { ImageTransferSettings } from '../settings';
 import type { PasteImage, TaskActions } from '../tasks';
 import { PasteTakeoverHint, imageFilesFromClipboard, pastedImageName } from './paste-images';
 import { isCopyingImages } from '../image/clipboard';
+import { debugTrace } from '../debug-log';
 
 /**
  * 粘贴后的自动处理：只在粘贴范围内执行（三个开关见 `pasteFixPlanFrom`）。
@@ -144,15 +145,30 @@ async function pasteImagesFromClipboard(
 	files: File[],
 	text: string
 ): Promise<void> {
+	debugTrace('pasteFromClipboard.start', {
+		file: file.path, from, to, text,
+		files: files.map(f => ({ name: f.name, type: f.type, size: f.size })),
+		docAround: editor.getValue().slice(Math.max(0, from - 40), from + 120),
+	});
 	const images: PasteImage[] = [];
 	for (const file of files) {
 		try {
 			images.push({ name: pastedImageName(file), bytes: await file.arrayBuffer() });
 		} catch (err) {
+			debugTrace('pasteFromClipboard.readFail', { name: file.name, error: String(err) });
 			console.error(`❌ 读不出剪贴板里的这张图: ${file.name}`, err);
 		}
 	}
-	await actions.pasteImages(file, editor, from, to, images, text);
+	try {
+		await actions.pasteImages(file, editor, from, to, images, text);
+		debugTrace('pasteFromClipboard.done', { names: images.map(image => image.name) });
+	} catch (err) {
+		debugTrace('pasteFromClipboard.error', {
+			error: err instanceof Error ? err.message : String(err),
+			stack: err instanceof Error ? err.stack : '',
+		});
+		throw err;
+	}
 }
 
 export interface PasteSizeWatcherOptions {
@@ -286,6 +302,18 @@ export function registerPasteAutoFix(
 		const start = Math.min(offsetOf(editor, 'from'), offsetOf(editor, 'to'));
 		const takeover = getSettings().takeOverImagePaste !== false;
 		const clipboardImages = takeover ? imageFilesFromClipboard(evt.clipboardData) : [];
+		debugTrace('handlePaste', {
+			prevented: evt.defaultPrevented, takeover,
+			images: clipboardImages.map(f => ({ name: f.name, type: f.type, size: f.size })),
+			start, to: Math.max(offsetOf(editor, 'from'), offsetOf(editor, 'to')),
+			text: evt.clipboardData?.getData('text/plain') ?? '',
+			items: evt.clipboardData?.items ? Array.from({ length: evt.clipboardData.items.length }, (_, i) => {
+				const item = evt.clipboardData?.items?.[i];
+				return item ? { kind: item.kind, type: item.type, hasFile: item.getAsFile() !== null } : null;
+			}) : [],
+			types: evt.clipboardData?.types ?? [],
+			docAround: editor.getValue().slice(Math.max(0, start - 40), start + 120),
+		});
 
 		// 复制仍在进行：剪贴板里可能还是上一张图片，本次粘贴先拦截，避免存入旧图片。
 		if (takeover && clipboardImages.length > 0 && isCopyingImages()) {
@@ -339,6 +367,11 @@ export function registerPasteAutoFix(
 
 		// 本插件接管的粘贴：把粘贴范围交给任务层（导入外部图片 / 排版 / 套用默认尺寸，一次写回），
 		// 尺寸由任务层一并处理，不再单独执行
+		debugTrace('editorChange', {
+			file: file.path, textHit, hasFixTarget: fixTarget !== null,
+			fixStart: fixTarget ? fixTarget.start : null, hasSizeTarget: sizeTarget !== null,
+			docAround: editor.getValue().slice(Math.max(0, fixTarget ? fixTarget.start : 0), (fixTarget ? fixTarget.start : 0) + 160),
+		});
 		if (textHit && fixTarget) {
 			void actions.fixPastedRange(fixTarget.file, fixTarget.editor, fixTarget.start);
 			return;

@@ -206,6 +206,12 @@ export interface ImageTransferSettings {
 	// ---- 复制 ----
 	/** 接管 Ctrl+C：光标处 / 选中内容里有图片时复制图片文件，而不是链接文字 */
 	takeOverCopyShortcut: boolean;
+	// ---- 调试 ----
+	/**
+	 * 调试日志：开启后把粘贴与写回链路的关键步骤追加写到系统临时目录的
+	 * `note-tidy-debug-<库名>.log`（见 `debug-log.ts`），默认关闭。
+	 */
+	debugLogEnabled: boolean;
 	// ---- 本机导入接口 ----
 	/**
 	 * 启用本机导入接口：只监听 `127.0.0.1`，默认关闭。
@@ -330,6 +336,8 @@ export const DEFAULT_SETTINGS: ImageTransferSettings = {
 	takeOverCopyShortcut: false,
 	// 本机导入接口会监听端口并对本机脚本开放导入能力，默认关闭
 	localApiEnabled: false,
+	// 调试日志会写系统临时目录，默认关闭
+	debugLogEnabled: false,
 }
 
 /**

@@ -6,6 +6,7 @@ import type { ImageTransferSettings } from './settings';
 import { LocalApiServer } from './api/local-api-server';
 import { normalizeLocalApiInfo } from './api/local-api';
 import type { LocalApiInfo } from './api/local-api';
+import { configureDebugLog, debugLogPath } from './debug-log';
 import { scheduleClipboardPrewarm } from './image/clipboard';
 import { ImageTasks } from './tasks';
 import { registerFileMenu } from './ui/menus';
@@ -49,6 +50,18 @@ export default class ImageTransferPlugin extends Plugin {
 		// 提示「插件加载时间过长」并给出禁用按钮；磁盘读取受杀毒软件、同步盘、线程池排队影响，
 		// 可能卡到秒级（2026-12 用户报告的就是这条提示）。设置在后台读回，读回后统一刷一次显示。
 		this.settingsLoaded = this.loadSettings();
+
+		// 调试日志（默认关闭）：按设置开关实时决定是否写入，路径按库名区分
+		let vaultName = 'vault';
+		try {
+			vaultName = this.app.vault.getName();
+		} catch {
+			vaultName = 'vault';
+		}
+		configureDebugLog({
+			enabled: () => this.settings.debugLogEnabled === true,
+			logPath: debugLogPath(vaultName),
+		});
 
 		// 状态栏进度条目（初始为空，批量操作时才显示）
 		const statusBarItemEl = this.addStatusBarItem();

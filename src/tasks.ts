@@ -1,5 +1,5 @@
 import { App, MarkdownView, Notice, TFile, requestUrl } from 'obsidian';
-import type { Editor } from 'obsidian';
+import type { Editor, EditorPosition } from 'obsidian';
 import type { BatchContext, BatchRunner } from './batch';
 import { copyImageFiles } from './image/clipboard';
 import { describeCopyResult, resolveImagePlan } from './image/copy';
@@ -67,6 +67,7 @@ import type { MenuScope } from './ui/menu-hidden';
 import { ImageSizeModal } from './ui/image-size-modal';
 import { buildPasteText } from './ui/paste-images';
 import type { StatusBarProgress } from './ui/progress';
+import { debugTrace } from './debug-log';
 
 /**
  * 任务编排（从 main.ts 抽出）。
@@ -1580,14 +1581,22 @@ export class ImageTasks implements TaskActions {
 	 *
 	 * @returns 内容是否有改动（调用方据此决定是否提示）
 	 */
-	async fixPastedRange(file: TFile, editor: Editor, start: number): Promise<boolean> {
+	async fixPastedRange(file: TFile, editor: Editor, start: number, endOverride?: number): Promise<boolean> {
 		const plan = pasteFixPlanFrom(this.getSettings());
+		debugTrace('fixPastedRange.start', {
+			start, endOverride: endOverride ?? null,
+			plan: plan ? { transfer: plan.transfer, typeset: plan.typeset, size: plan.size } : null,
+			cursorFrom: editor.getCursor('from'),
+			cursorTo: editor.getCursor('to'),
+		});
 		if (!plan) return false;
 
-		const end = editor.posToOffset(editor.getCursor('to'));
+		const end = endOverride ?? editor.posToOffset(editor.getCursor('to'));
+		debugTrace('fixPastedRange.end', { start, end });
 		// Ctrl+V 粘进来的是「纯内容」：不带用户名 / 日期 / 时间，消息之间不留空行，
 		// 图片保持原顺序（要带头部的完整格式使用右键「粘贴为聊天记录」，见 pasteAsChatLog）
 		const result = await this.typesetEditorRange(file, editor, start, end, plan, true);
+		debugTrace('fixPastedRange.result', result);
 		return result.status === 'fixed';
 	}
 
@@ -1624,7 +1633,49 @@ export class ImageTasks implements TaskActions {
 		// 期间粘贴范围被改动过（用户又输入 / 其他插件插入了内容）：用旧偏移写回会覆盖用户刚输入的文字
 		if (editor.getRange(fromPos, toPos) !== text) return false;
 
-		editor.replaceRange(result.content, fromPos, toPos);
+		await this.writeRange(editor, fromPos, toPos, result.content);
+		return true;
+	}
+
+	/** 等一小段时间（毫秒） */
+	private async waitMs(ms: number): Promise<void> {
+		await new Promise<void>((resolve) => { window.setTimeout(resolve, ms); });
+	}
+
+	/**
+	 * 写回编辑器里的一段文本：先 `replaceRange`，普通文档里同步生效。
+	 *
+	 * 实时预览的表格单元格里 `replaceRange` 静默不写入（文档与 editor-change 都不变），
+	 * 选区替换 `replaceSelection` 生效但要等表格编辑器异步提交（几毫秒到几十毫秒）。
+	 * 所以校验文档确实变化后再返回；表格编辑器偶尔丢失第一次选区替换，文档未变时再试一次。
+	 *
+	 * @returns 是否走了选区替换的回退路径
+	 */
+	private async writeRange(
+		editor: Editor,
+		fromPos: EditorPosition,
+		toPos: EditorPosition,
+		text: string
+	): Promise<boolean> {
+		const before = editor.getValue();
+		editor.replaceRange(text, fromPos, toPos);
+		if (editor.getValue() !== before) return false;
+
+		debugTrace('writeRange.fallback', { fromPos, toPos, textLength: text.length, valueLength: before.length });
+		for (let attempt = 0; attempt < 2; attempt++) {
+			editor.setSelection(fromPos, toPos);
+			editor.replaceSelection(text);
+			let changed = editor.getValue() !== before;
+			for (let waited = 0; !changed && waited < 300; waited += 10) {
+				await this.waitMs(10);
+				changed = editor.getValue() !== before;
+			}
+			debugTrace('writeRange.afterSelection', {
+				attempt, changed, valueLength: editor.getValue().length,
+			});
+			if (changed) return true;
+			if (editor.getValue() !== before) return true;
+		}
 		return true;
 	}
 
@@ -1649,20 +1700,59 @@ export class ImageTasks implements TaskActions {
 		images: PasteImage[],
 		text: string
 	): Promise<boolean> {
+		debugTrace('pasteImages.start', {
+			from, to, text, names: images.map(image => image.name),
+			cursorFrom: editor.getCursor('from'), cursorTo: editor.getCursor('to'),
+		});
 		const links = await this.savePastedImages(file, images);
 		// 表格单元格里用 `<br>` 连接：单元格里的原始换行会把表格行切断
-		const insertion = buildPasteText(text, links, isTableLineAt(editor.getValue(), from));
+		const tableAtFrom = isTableLineAt(editor.getValue(), from);
+		const insertion = buildPasteText(text, links, tableAtFrom);
+		debugTrace('pasteImages.afterSave', { links, insertion, tableAtFrom, from, to });
 		if (insertion === '') return false;
 
 		const fromPos = editor.offsetToPos(from);
 		const toPos = editor.offsetToPos(to);
-		editor.replaceRange(insertion, fromPos, toPos);
+		// 插入后按新文档里这段文本的实际位置取范围：表格编辑器异步提交后可能重排列宽，旧偏移会失效
+		let targetStart = from;
+		let targetEnd = from + insertion.length;
+		try {
+			const fallback = await this.writeRange(editor, fromPos, toPos, insertion);
+			if (fallback) await this.waitMs(30);
+			const located = editor.getValue().indexOf(insertion);
+			if (located >= 0) {
+				targetStart = located;
+				targetEnd = located + insertion.length;
+			}
+			debugTrace('pasteImages.afterReplace', {
+				fromPos, toPos, fallback, located, targetStart, targetEnd,
+				readBack: editor.getRange(editor.offsetToPos(targetStart), editor.offsetToPos(targetEnd)),
+				valueLength: editor.getValue().length,
+			});
+		} catch (err) {
+			debugTrace('pasteImages.replaceError', {
+				error: err instanceof Error ? err.message : String(err),
+				stack: err instanceof Error ? err.stack : '',
+				fromPos, toPos,
+			});
+			throw err;
+		}
 		// 光标位于写入内容的末尾 —— 后面的修复 / 套用默认尺寸都按粘贴起点与光标位置取范围
-		editor.setCursor(editor.offsetToPos(from + insertion.length));
+		editor.setCursor(editor.offsetToPos(targetEnd));
+		debugTrace('pasteImages.afterSetCursor', {
+			cursorFrom: editor.getCursor('from'),
+			cursorTo: editor.getCursor('to'),
+			endOffset: editor.posToOffset(editor.getCursor('to')),
+			expectedEnd: targetEnd,
+		});
 
 		// 导入外部图片 / 排版 / 套用默认尺寸，与其他插件的粘贴是同一套处理与开关（`pasteFixPlanFrom`）：
 		// 本插件写进去的同样是"第一行在光标那一列、其余行顶格"，也照样可能带着外链图片
-		await this.fixPastedRange(file, editor, from);
+		const fixed = await this.fixPastedRange(file, editor, targetStart, targetEnd);
+		debugTrace('pasteImages.afterFix', {
+			fixed,
+			docAround: editor.getValue().slice(Math.max(0, targetStart - 40), targetEnd + 80),
+		});
 		return true;
 	}
 
@@ -1740,6 +1830,15 @@ export class ImageTasks implements TaskActions {
 
 		// 排版只作用在粘贴内容的文字上：起点之前的缩进单独处理
 		const pasted = editor.getRange(editor.offsetToPos(from), toPos);
+		const fromLine = editor.offsetToPos(from).line;
+		const valueLines = document.split('\n');
+		debugTrace('typeset.entry', {
+			from, to, replaceFrom, text, pasted,
+			currentRange: editor.getRange(fromPos, toPos),
+			posLine: fromLine, valueLineCount: valueLines.length,
+			valueLine: (valueLines[fromLine] ?? '').slice(0, 160),
+			valueLength: document.length,
+		});
 		if (!pasted.trim()) return { status: 'skipped', chatLog: false, imported: 0 };
 
 		// ① 导入外部图片（与像不像聊天记录无关）：把粘贴范围里的外部路径图片导入仓库并换成内部链接
@@ -1783,10 +1882,14 @@ export class ImageTasks implements TaskActions {
 		if (plan.size) {
 			typed = applyImageSize(typed, plan.size, { inTableRow: isTableLineAt(document, from) }).content;
 		}
-
+		debugTrace('typeset.afterSize', { typed });
 		const result = keepEdgeNewlines(pasted, typed);
 		const unchanged: RangeFixResult = { status: 'unchanged', chatLog, imported: 0 };
-
+		debugTrace('typeset.writeCheck', {
+			result, text,
+			current: editor.getRange(fromPos, toPos),
+			same: result === text,
+		});
 		if (result === text) {
 			// 没有写入任何内容：刚导入的文件全部删除（见 discardImportedFiles）
 			await discardImportedFiles(this.app, created);
@@ -1802,7 +1905,7 @@ export class ImageTasks implements TaskActions {
 		}
 
 		try {
-			editor.replaceRange(result, fromPos, toPos);
+			await this.writeRange(editor, fromPos, toPos, result);
 		} catch (err) {
 			await discardImportedFiles(this.app, created);
 			throw err;

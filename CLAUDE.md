@@ -12,6 +12,7 @@ Note Tidy（`note-tidy`）：Obsidian 桌面插件，负责图片整理与文本
 - 右键菜单：图片、笔记、文件浏览器三个菜单；只插入本插件项，可逐项开关。
 - 状态栏：可选显示当前选区图片数。
 - 本机导入接口：设置里开启后启动只监听 `127.0.0.1` 的本地 HTTP 服务（`/health`、`/import`、`/tidy-images`），端口与 token 写入 data.json 的 `localApi` 字段；批量导入本机图片并按当前设置转码、套默认尺寸、回写笔记链接，默认关闭。
+- 调试模式：设置里开启后把粘贴与写回链路的关键步骤追加写到系统临时目录的 `note-tidy-debug-<库名>.log`（关闭时不写盘），用于排查实时预览表格等环境下的写回问题。
 
 ## 命令
 
@@ -37,7 +38,7 @@ npm test
 - 测试仓库：`kf-development-project/obsidian-note-tidy-test`。
 - 插件目录：`<vault>/.obsidian/plugins/note-tidy/`，只放运行文件：`main.js`、`manifest.json`、`styles.css`、Obsidian 自己写的 `data.json`。
 - 构建：`src/scripts/esbuild.config.mjs` 把 `src/main.ts` 打成 `outputs/main.js`；`build` 再复制根 `manifest.json` 与 `src/styles.css`。
-- 部署：`src/scripts/deploy.mjs` 读 `OBSIDIAN_PLUGIN_DIR`（只同步这一个目录）；未设置则读根目录 `deploy.local.json` 的 `pluginDirs`（可列多个库的插件目录，一次构建全部同步；旧的 `pluginDir` 单目录写法仍兼容）；目录不存在时跳过，不阻断构建。
+- 部署：`src/scripts/deploy.mjs` 读 `OBSIDIAN_PLUGIN_DIR`（只同步这一个目录）；未设置则读根目录 `deploy.local.json` 的 `pluginDirs`（可列多个库的插件目录，一次构建全部同步；旧的 `pluginDir` 单目录写法仍兼容）；目录不存在时跳过，不阻断构建。部署时在插件目录补空的 `.hotreload` 并刷新目标文件修改时间，装有 hot-reload 插件的库会自动重载。
 - 桌面端：`isDesktopOnly: true`；文件读写依赖 Node `fs`。
 
 ## 目录
