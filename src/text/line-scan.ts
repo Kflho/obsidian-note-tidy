@@ -177,6 +177,18 @@ export function markTableLines(lines: string[]): boolean[] {
 }
 
 /**
+ * 偏移所在行是不是 GFM 表格行（按整篇文档判定）。
+ *
+ * 给只拿到一段内容的调用方用：粘贴范围里往往只有单元格内容，单看这一段没有分隔行，
+ * `markTableLines` 识别不出表格；整篇文档里所在行是表格行时，补尺寸要写转义竖线。
+ */
+export function isTableLineAt(document: string, offset: number): boolean {
+	const safe = Math.max(0, Math.min(offset, document.length));
+	const lineIndex = document.substring(0, safe).split('\n').length - 1;
+	return markTableLines(document.split('\n'))[lineIndex] === true;
+}
+
+/**
  * 标记整篇笔记里属于缩进代码块的行。
  *
  * 代码块里的后续行只看自己判断不出来（上一行是缩进行，看着就像"续行"），

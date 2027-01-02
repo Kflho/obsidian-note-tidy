@@ -43,6 +43,7 @@ import { dedentBy, keepEdgeNewlines, placeBlockAt, resolveRangeIndent, shiftBloc
 import { getBangumiOptions, getSpacingOptions, pasteFixPlanFrom, resolveConvertPlan } from './settings';
 import type { ImageTransferSettings } from './settings';
 import { resolveLeadingIndentMode } from './text/indent';
+import { isTableLineAt } from './text/line-scan';
 import { formatNoteText } from './text/pipeline';
 import type { TextPipelineOptions } from './text/pipeline';
 import { ConfirmRenameModal } from './ui/confirm-rename-modal';
@@ -1472,7 +1473,9 @@ export class ImageTasks implements TaskActions {
 		// 粘贴范围里没有图片链接时跳过正则扫描（粘贴后每次输入都会调用这个方法）
 		if (!text.includes('![')) return false;
 
-		const result = applyImageSize(text, options);
+		const result = applyImageSize(text, options, {
+			inTableRow: isTableLineAt(editor.getValue(), start),
+		});
 		if (result.changed === 0 || result.content === text) return false;
 		// 期间粘贴范围被改动过（用户又输入 / 其他插件插入了内容）：用旧偏移写回会覆盖用户刚输入的文字
 		if (editor.getRange(fromPos, toPos) !== text) return false;
@@ -1503,7 +1506,8 @@ export class ImageTasks implements TaskActions {
 		text: string
 	): Promise<boolean> {
 		const links = await this.savePastedImages(file, images);
-		const insertion = buildPasteText(text, links);
+		// 表格单元格里用 `<br>` 连接：单元格里的原始换行会把表格行切断
+		const insertion = buildPasteText(text, links, isTableLineAt(editor.getValue(), from));
 		if (insertion === '') return false;
 
 		const fromPos = editor.offsetToPos(from);
@@ -1579,7 +1583,8 @@ export class ImageTasks implements TaskActions {
 		if (to <= from) return { status: 'skipped', chatLog: false, imported: 0 };
 
 		// 缩进前缀按整篇计算：粘贴内容位于笔记的哪一层，只有全文才能确定
-		const indent = resolveRangeIndent(editor.getValue(), from, to);
+		const document = editor.getValue();
+		const indent = resolveRangeIndent(document, from, to);
 
 		// 排版要从起点那一行的行首开始替换（起点之前的缩进属于所在层，排版后由 `indent.prefix`
 		// 重新写入）；只导入图片 / 只套用默认尺寸时不改行首缩进，直接从粘贴起点开始
@@ -1630,7 +1635,10 @@ export class ImageTasks implements TaskActions {
 		}
 
 		// ④ 套用默认尺寸：只改链接里的尺寸别名，与 ③ 的排版互不干扰（同一次写回，撤销一次一起回退）
-		if (plan.size) typed = applyImageSize(typed, plan.size).content;
+		//    表格行按整篇文档判定：粘贴范围只有单元格里的一段时，单看 `typed` 识别不出表格
+		if (plan.size) {
+			typed = applyImageSize(typed, plan.size, { inTableRow: isTableLineAt(document, from) }).content;
+		}
 
 		const result = keepEdgeNewlines(pasted, typed);
 		const unchanged: RangeFixResult = { status: 'unchanged', chatLog, imported: 0 };

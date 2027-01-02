@@ -158,8 +158,8 @@ export const RULE_SECTIONS: RuleSection[] = [
 					file: 'src/ui/paste-images.ts',
 					symbols: ['imageFilesFromClipboard', 'pastedImageName', 'buildPasteText', 'isImageFile'],
 				},
-				tests: ['test/paste-images.test.ts', 'test/paste-watch.test.ts'],
-				note: '编辑器里粘贴**图片文件**时，`editor-paste` 里先看剪贴板有没有图片（`imageFilesFromClipboard`：`items` 里 `kind === "file"` 且识别得出是图片的；没有 `items` 才退回 `files`，两条路不合并否则会存两遍）。有就 `preventDefault` 自己接管，一次粘贴一批图全归我们：**一张一张**存进附件夹（`ImageTasks.pasteImages` → `savePastedImages` → `importImageBytes`，名字按 `image.unique-name` 那套不重名的规矩生成、格式按 `image.convert` 处理），再把剪贴板的文字与 `![[链接]]` 写进正文（`buildPasteText`：**文字在前、图片在后**，各占一行 —— `text/plain` 里没有图片占位符，相对位置给不出来），最后与其他插件的粘贴用同一套判据修一遍：文字像聊天记录就执行 `fixPastedRange`（同时套用默认尺寸，一次写回），不像就只套用默认尺寸（`image.paste-size`）。**接管的原因**：这件事以前交给 Image Converter 的自动粘贴，但它那边是**并发**执行的（`handlePaste` / `handleDrop` 里都是 `files.map(async …)`）：一批图各算各的输出名，同一秒算出来的名字重复，后写的那个直接 `File already exists` 丢图（2026-09 用户实测"粘两张只剩第一张"）；它既没有开关、也不看 `defaultPrevented`，所以我们只能让它别再管 —— **它的「Never process filenames」设为 `*`**（那一项只作用于它的自动粘贴 / 拖放，右键 Process image 与批量功能都还在），设置面板里这一项的说明里写着。两个前提缺一不可：这次粘贴**没人管**（`evt.defaultPrevented` 为真说明别的插件已经在存这些图了，我们不重复处理 —— 尺寸这一项照样执行，见 `image.paste-size`）、开关 `takeOverImagePaste` 开着。关掉开关就回到其他插件的粘贴那套流程（观察者 + 文本修复 + 尺寸等待表）',
+				tests: ['test/paste-images.test.ts', 'test/paste-watch.test.ts', 'test/paste-fix.test.ts'],
+				note: '编辑器里粘贴**图片文件**时，`editor-paste` 里先看剪贴板有没有图片（`imageFilesFromClipboard`：`items` 里 `kind === "file"` 且识别得出是图片的；没有 `items` 才退回 `files`，两条路不合并否则会存两遍）。有就 `preventDefault` 自己接管，一次粘贴一批图全归我们：**一张一张**存进附件夹（`ImageTasks.pasteImages` → `savePastedImages` → `importImageBytes`，名字按 `image.unique-name` 那套不重名的规矩生成、格式按 `image.convert` 处理），再把剪贴板的文字与 `![[链接]]` 写进正文（`buildPasteText`：**文字在前、图片在后**，各占一行 —— `text/plain` 里没有图片占位符，相对位置给不出来；粘贴进 GFM 表格单元格时行间改用 `<br>`、文字里的换行也改 `<br>`，单元格里的原始换行会把表格行切断、后面的图落到表格外），最后与其他插件的粘贴用同一套判据修一遍：文字像聊天记录就执行 `fixPastedRange`（同时套用默认尺寸，一次写回），不像就只套用默认尺寸（`image.paste-size`）。**接管的原因**：这件事以前交给 Image Converter 的自动粘贴，但它那边是**并发**执行的（`handlePaste` / `handleDrop` 里都是 `files.map(async …)`）：一批图各算各的输出名，同一秒算出来的名字重复，后写的那个直接 `File already exists` 丢图（2026-09 用户实测"粘两张只剩第一张"）；它既没有开关、也不看 `defaultPrevented`，所以我们只能让它别再管 —— **它的「Never process filenames」设为 `*`**（那一项只作用于它的自动粘贴 / 拖放，右键 Process image 与批量功能都还在），设置面板里这一项的说明里写着。两个前提缺一不可：这次粘贴**没人管**（`evt.defaultPrevented` 为真说明别的插件已经在存这些图了，我们不重复处理 —— 尺寸这一项照样执行，见 `image.paste-size`）、开关 `takeOverImagePaste` 开着。关掉开关就回到其他插件的粘贴那套流程（观察者 + 文本修复 + 尺寸等待表）',
 			},
 			{
 				id: 'image.pngquant',
@@ -321,7 +321,7 @@ export const RULE_SECTIONS: RuleSection[] = [
 					file: 'src/image/size.ts',
 					symbols: ['applyImageSize', 'pastedImageSizeOptions', 'validateImageSize', 'toSizeString'],
 				},
-				tests: ['test/image-size.test.ts', 'test/paste-watch.test.ts', 'test/context-indent.test.ts'],
+				tests: ['test/image-size.test.ts', 'test/paste-watch.test.ts', 'test/context-indent.test.ts', 'test/paste-fix.test.ts'],
 				note: '粘贴的内容多半是聊天截图，尺寸该与笔记里其它图一致 —— 2026-09 用户要的"开启后粘贴的图片自动变成预设大小"。范围与文本修复**完全同一套**（`[粘贴起点, 光标处)`，见 `cross.auto-fix-paste`），只改粘贴范围、不写盘、撤销一次回退；三种粘贴都算：Obsidian 自己存下的截图、Image Converter 转完插进来的图、粘贴文本里带的图片链接（`![[图.png]]` 与 `![](图.png)` 都支持，后者尺寸写在 alt 槽位）。**与文本修复共用一次写回**：粘贴范围像聊天记录时由 `ImageTasks.fixPastedRange` 内部同时套用默认尺寸（`typesetEditorRange` 的 `sizeOptions` 参数），不像时由 `ImageTasks.sizePastedRange` 单独处理 —— 两处都在 `text/pipeline` 之后再改链接，尺寸只改别名，与排版互不干扰；「排版选中内容」**不改图片尺寸**（手动改尺寸有专门的命令与菜单项，见 `image.size`）。与文本修复相比有两处不同：① **其他插件接管这次粘贴时也照样处理**（Image Converter 处理图片文件时会 `preventDefault`，但图片是它存进仓库、链接是它插进正文的 —— 这些图片同样需要套用默认尺寸；文本修复不参与）；② **粘贴后要持续观察一段时间**：一次粘贴可能分几次写入编辑器（粘贴多张图时逐张存盘 / 转码，每存好一张才插一条链接），所以用 `PasteSizeWatcher` 等待 5 秒（每次变化重新计时）+ 总时长上限 20 秒，每变一次就再检查一次 —— 幂等（已有尺寸的不再动）所以重复执行没有副作用，`sizePastedRange` 还会先检查粘贴范围里有没有 `![`，再决定是否扫描正则。有三种情况不改动，都收在 `pastedImageSizeOptions` 里：开关关着、**宽度留空**（那一档在 `image.size` 里是"移除已有尺寸"，粘贴时自动删尺寸不是这个功能该干的事）、尺寸填错（与「快速设置图片大小」共用 `validateImageSize`）',
 			},
 			{
@@ -360,8 +360,8 @@ export const RULE_SECTIONS: RuleSection[] = [
 					file: 'src/image/constants.ts',
 					symbols: ['unescapeTableTarget'],
 				},
-				tests: ['test/image-unused.test.ts', 'test/image-dedupe.test.ts', 'test/image-scan.test.ts', 'test/image-size.test.ts', 'test/image-organizer.test.ts'],
-				note: '**2026-09 误删事故的根因**：GFM 表格里 `|` 必须写成 `\\|`，而所有链接正则都在 `|` 前面停下 —— `![[图.png\\|100]]` 捕获到的目标末尾会多一个转义反斜杠，`\\.(png|webp)$` 就匹配不上。于是 `collectImageTargets` 认为这张图没人引用，**清理没人引用的图片把表格里的图全删了**（用户报告的"表格里的图片链接不会被识别"）。修法是"读的时候还原"：`constants.ts` 的 `unescapeTableTarget` 把 `\\|` 还原成 `|`、去掉末尾那串反斜杠，`dedupe`（清理 / 合并的引用判定）、`scan`（状态栏计数与复制图片）、`links`（解析成文件）、`rename`（乱码改名 / 全量改名）、`organize`（搬运图片）、`size`（改图片尺寸）六处拿到 `match[1]` 之后都过一道。**写的时候反过来**：表格行里新加的别名竖线要补上 `\\`（`size.ts` 用 `line-scan` 的 `markTableLines` 识别表格行），已有的转义要原样写回去（`rename` 的链接格式归一、`organize` 的改写）—— 漏了它，竖线会把单元格切断',
+				tests: ['test/image-unused.test.ts', 'test/image-dedupe.test.ts', 'test/image-scan.test.ts', 'test/image-size.test.ts', 'test/image-organizer.test.ts', 'test/paste-fix.test.ts'],
+				note: '**2026-09 误删事故的根因**：GFM 表格里 `|` 必须写成 `\\|`，而所有链接正则都在 `|` 前面停下 —— `![[图.png\\|100]]` 捕获到的目标末尾会多一个转义反斜杠，`\\.(png|webp)$` 就匹配不上。于是 `collectImageTargets` 认为这张图没人引用，**清理没人引用的图片把表格里的图全删了**（用户报告的"表格里的图片链接不会被识别"）。修法是"读的时候还原"：`constants.ts` 的 `unescapeTableTarget` 把 `\\|` 还原成 `|`、去掉末尾那串反斜杠，`dedupe`（清理 / 合并的引用判定）、`scan`（状态栏计数与复制图片）、`links`（解析成文件）、`rename`（乱码改名 / 全量改名）、`organize`（搬运图片）、`size`（改图片尺寸）六处拿到 `match[1]` 之后都过一道。**写的时候反过来**：表格行里新加的别名竖线要补上 `\\`（`size.ts` 用 `line-scan` 的 `markTableLines` 识别表格行），已有的转义要原样写回去（`rename` 的链接格式归一、`organize` 的改写）—— 漏了它，竖线会把单元格切断。**2027-01 补粘贴一路**：粘贴范围只有单元格里的一段时（`typesetEditorRange` / `sizePastedRange`），`applyImageSize` 单看片段没有表格分隔行、认不出表格，补上的竖线没有转义，图片链接被切断（用户报告"粘贴图片到表格中图片无法显示或无法正确缩放大小"）；修法是 `applyImageSize` 增加可选的第三参数 `ImageSizeContext`（`inTableRow`），调用方按整篇文档用 `line-scan` 的 `isTableLineAt(document, offset)` 判定粘贴起点所在行后传入，第一行里的尺寸竖线一律写 `\\|`（`inTableRow` 只作用于第一行：换行会结束原来的表格行，换行后的链接不补转义）',
 			},
 			{
 				id: 'image.selection-count',

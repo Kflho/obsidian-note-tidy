@@ -90,12 +90,17 @@ export function pastedImageName(file: File): string {
  *
  * 图片与文字的相对位置剪贴板里给不出来（`text/plain` 里没有图片占位符），
  * 所以只能是"文字 + 图"；要精确摆放，粘完再用「排版选中内容」或聊天记录排版去排。
+ *
+ * 粘贴进 GFM 表格单元格时（`inTableRow`）行间用 `<br>` 分隔：单元格里的原始换行会把表格行切断，
+ * 后面的图片落到表格外、显示不出来。
  */
-export function buildPasteText(text: string, links: string[]): string {
-	const body = links.join('\n');
-	if (body === '') return text;
-	if (text === '') return body;
-	return text.endsWith('\n') ? `${text}${body}` : `${text}\n${body}`;
+export function buildPasteText(text: string, links: string[], inTableRow = false): string {
+	const separator = inTableRow ? '<br>' : '\n';
+	const body = links.join(separator);
+	const head = inTableRow ? text.replace(/\r?\n/g, '<br>') : text;
+	if (body === '') return head;
+	if (head === '') return body;
+	return head.endsWith(separator) ? `${head}${body}` : `${head}${separator}${body}`;
 }
 
 /**

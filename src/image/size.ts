@@ -12,7 +12,9 @@
  *
  * 表格里的图片（`| ![[图.png\|100]] |`）与别处一视同仁：那个 `\|` 是 GFM 表格的转义
  * （不转义的话竖线会把单元格切断），判断名字时要还原，补尺寸时还要照旧写回去 ——
- * 表格行由 `text/line-scan.ts` 的 `markTableLines` 识别，见下面 `rewrite` 的说明。
+ * 表格行由 `text/line-scan.ts` 的 `markTableLines` 识别；粘贴范围只有单元格里的一段时
+ * 内容里没有分隔行，由调用方按整篇文档判定后通过 `ImageSizeContext.inTableRow` 传入，
+ * 见下面 `rewrite` 的说明。
  *
  * 刻意不碰的情况：
  *   ![[图片.png|一段说明文字]]  别名不是纯尺寸时视为 alt 文字，原样保留
@@ -49,6 +51,17 @@ export interface ImageSizeOptions {
 export interface ImageSizeSample {
 	before: string;
 	after: string;
+}
+
+/** 内容所在位置的上下文：内容自身看不出表格时由调用方按整篇文档给出 */
+export interface ImageSizeContext {
+	/**
+	 * 内容的第一行是否位于 GFM 表格行里。
+	 * 粘贴范围只有单元格里的一段时，内容里没有分隔行、`markTableLines` 识别不出表格，
+	 * 由调用方按整篇文档判定后传入；第一行里补上的竖线按表格写法转义成 `\|`，
+	 * 换行之后的链接不转义（插入的换行会结束原来的表格行）。
+	 */
+	inTableRow?: boolean;
 }
 
 export interface ImageSizeResult {
@@ -131,7 +144,7 @@ function isImageUrl(url: string): boolean {
  * 把内容里所有图片链接的尺寸统一为目标值。
  * 尺寸已经正确的链接不会被改写，因此重复执行不会产生任何变化。
  */
-export function applyImageSize(rawContent: string, options: ImageSizeOptions): ImageSizeResult {
+export function applyImageSize(rawContent: string, options: ImageSizeOptions, context: ImageSizeContext = {}): ImageSizeResult {
 	const targetSize = toSizeString(options.width, options.height);
 	const samples: ImageSizeSample[] = [];
 	let changed = 0;
@@ -141,8 +154,9 @@ export function applyImageSize(rawContent: string, options: ImageSizeOptions): I
 	 * 在原文上按正则逐段改写，只拼接真正发生变化的片段。
 	 *
 	 * `build` 的第二个参数回答"这条链接在不在 GFM 表格行里"：表格里补尺寸要写成
-	 * `\|100`，否则新加的竖线会把单元格切断。表格行判定使用 `line-scan` 的那份内容
-	 * （要一张表有分隔行才算表）；这里跟着匹配从左往右走，不回头数换行。
+	 * `\|100`，否则新加的竖线会把单元格切断。内容自身有表格分隔行时由 `markTableLines`
+	 * 判定；`context.inTableRow` 为真时内容的第一行按表格行处理（粘贴范围只有单元格里的一段）。
+	 * 这里跟着匹配从左往右走，不回头数换行。
 	 */
 	function rewrite(
 		content: string,
@@ -165,11 +179,14 @@ export function applyImageSize(rawContent: string, options: ImageSizeOptions): I
 				lineStart = lineEnd + 1;
 			}
 		};
+		const firstLineEnd = content.indexOf('\n');
+		const inContextTableRow = (offset: number): boolean =>
+			context.inTableRow === true && (firstLineEnd === -1 || offset < firstLineEnd);
 
 		while ((match = re.exec(content)) !== null) {
 			if (match.index === re.lastIndex) re.lastIndex++;
 
-			const replacement = build(match, inTableRow(match.index));
+			const replacement = build(match, inContextTableRow(match.index) || inTableRow(match.index));
 			result += content.substring(lastIndex, match.index);
 
 			if (replacement !== null && replacement !== match[0]) {
